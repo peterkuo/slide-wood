@@ -27,7 +27,8 @@
 - 已依 `webapp-kit` 最新規範建立（含 `TASTE.md`、`design.md`、`publishing.md`、`languages.md`、`legal.md`、`docs/WEBAPP-RULES.md` 與 `.webapp-kit` 基準）。
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
-- 狀態：待推送後更新（由 `publish-app.mjs slide-wood --publish --queue` 投遞佇列）。
+- 本機測試清單（Local）：已執行 `node tools/catalog.mjs --add slide-wood "Slide Wood"` 登記（4417 清單服務未啟動，待服務啟動後 `--refresh` 呈現）。
+- GitHub 公開目錄（`webApps`）：已透過投遞箱 `node tools/publish-app.mjs slide-wood --publish --queue` 排入 `directory_queue`（`id: 20`, `status: pending`, `v001`），待 `webApps` 專屬窗口批次 `flush` 合併上線。
 
 ## 本機預覽、測試、建置及發布指令
 ```powershell
@@ -39,9 +40,12 @@ node ../webapp-kit/tools/stability-lint.mjs slide-wood
 ```
 
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
-- 儲存庫：`https://github.com/peterkuo/slide-wood`（待建立／推送）
-- 分支：`main`（Pages 來源：`main` 根目錄）
+- 儲存庫：`https://github.com/peterkuo/slide-wood`（公開，`main`）
+- 首次產品提交：`90d187f8c866116bad29ceab762542efc5c5d669`
+- Pages 來源：`main` 根目錄（`build_type: legacy`, `https_enforced: true`）
+- Pages API 部署狀態：`built`（`2026-12-25T09:18:37Z`，對應提交 `90d187f8c866116bad29ceab762542efc5c5d669`）
 - 正式網址：`https://peterkuo.github.io/slide-wood/`
+- 線上抽查說明：本機環境直連 `peterkuo.github.io:443` 逾時（`curl (28)` / `UND_ERR_CONNECT_TIMEOUT`），故 HTTP 200 與 `version.js` 內容抽查待可連線環境複核。
 
 ## 如何查核線上版本與本機待發布內容
 - `git rev-parse HEAD` vs `git ls-remote origin refs/heads/main`

@@ -1,7 +1,7 @@
 # Slide Wood
 
-**Live app:** https://peterkuo.github.io/slide-wood/  
-**Public directory:** https://peterkuo.github.io/webApps/  
+**Live app:** https://peterkuo.github.io/slide-wood/
+**Public directory:** https://peterkuo.github.io/webApps/
 **Source:** https://github.com/peterkuo/slide-wood
 
 Slide Wood is a calm, minimal wooden 6×6 sliding block puzzle (Rush Hour). Slide the horizontal and vertical blocks along their grooves so the terracotta block can glide out through the right notch.

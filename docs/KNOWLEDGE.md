@@ -46,3 +46,4 @@
 ## 📥 第四層：近期討論收件區（待壓縮）
 
 - `2026-12-25`｜v001 · Beta 初版實作與完整驗證完成（reverse-BFS 最遠狀態挖掘器可穩定產出 Par 24 燒腦盤；修復 `help.onclick` 遺漏 `t()` 區域變數 `words` 及過關滑出木塊淡出動畫）。
+- `2026-12-25`｜已建倉 `https://github.com/peterkuo/slide-wood`（`90d187f`）、啟用 Pages（API 回報 `built`）、登記 Local 清單並投遞 `webApps` 目錄佇列（`id: 20`）；本機網路連 `peterkuo.github.io:443` 逾時，線上 HTTP 內容抽查列待補。
