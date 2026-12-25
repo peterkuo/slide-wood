@@ -1,0 +1,63 @@
+# 專案交接（slide-wood）
+
+## 目標與使用情境
+- 產品名稱：木質滑塊出庫 / Slide Wood（`slide-wood`，排程 #6/12）。
+- 定位：極簡原木器物風 6×6 華容道（Rush Hour），單手拖曳或鍵盤滑動木塊讓紅陶色主角木塊自右側缺口滑出。
+- 對象與裝置：全裝置（手機單手拇指拖曳優先，桌機滑鼠與鍵盤完整支援）。
+
+## 使用者已確認的偏好、專案例外及原因
+- 使用者授權：端對端自動實作、自動化驗收、本機 Git 提交、GitHub 建倉推送與啟用 Pages（`v001 · Beta`）、投遞 `webApps` 目錄佇列、收尾並 archive 本對話。
+- R053 分享二分：屬帶參數／挑戰分享型益智遊戲，主頁統計列與通關卡片皆保留分享鍵（`#p=<code>`）。
+- R042 署名：頂列版號與 `by TaiOne` 同行純文字不可點擊（`v001 · Beta by TaiOne`），說明頁底部附 `webApps` 公開清單外部連結。
+- 無聲音訊禁令：僅在滑動／止動／通關瞬間短暫觸發 35–380ms Web Audio 合成音效，可於「？」內關閉，絕無背景常駐或無聲音訊。
+
+## 檔案分工、資料保存、版本與快取機制
+- `engine.js`：純 6×6 華容道引擎（determinstic PRNG、逆向隨機走步、精確 BFS 最短路徑、每日 3 關與無限難度、URL `#p=` 編解碼與驗證、3 組 BFS 驗證備援盤）。
+- `app.js`：介面渲染、指標拖曳與真實碰撞止動、快速輕甩吸附、鍵盤操作、無限悔棋（重來可悔棋還原）、即時 BFS 提示、分享、`localStorage`（`schemaVersion: 1` 安全包裝）與全域錯誤逃生畫面。
+- `locales.js`：18 語系完整翻譯（含 `**粗體**` R034 重點標記與 RTL 阿拉伯文）。
+- `index.html` / `style.css`：無印原木器物介面，純 CSS `linear-gradient` 木紋、零 `url()`、等寬數字、桌機與手機免捲動版面。
+- `sw.js` / `site.js` / `download.js` / `versions.js` / `version.js`：沿用 `webapp-kit` 瀏覽器／主畫面雙軌快取隔離、GoatCounter 統計保護與歷史版本框架（`version.js` 保持 `const RELEASE = 'v001';`，UI 顯示 `v001 · Beta`）。
+
+## 單檔離線版產生與驗收、授權和素材來源
+- `node tools/offline.mjs` 打包 `offline.html`（含 `engine.js` 與 MIT `LICENSE` 全文，無 `sw`／`site.js`／外部連結）。
+- `tools/icons.mjs` 純 Node `zlib` 合成 180 / 192 / 512 PNG 圖示。
+- 權利與來源紀錄見 `docs/RIGHTS.md`。
+
+## 本次更新的通用偏好與範本同步狀態
+- 已依 `webapp-kit` 最新規範建立（含 `TASTE.md`、`design.md`、`publishing.md`、`languages.md`、`legal.md`、`docs/WEBAPP-RULES.md` 與 `.webapp-kit` 基準）。
+
+## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
+- 狀態：待推送後更新（由 `publish-app.mjs slide-wood --publish --queue` 投遞佇列）。
+
+## 本機預覽、測試、建置及發布指令
+```powershell
+node tools/icons.mjs
+node tools/offline.mjs
+node --test tools/verify.mjs
+node tools/smoke.mjs
+node ../webapp-kit/tools/stability-lint.mjs slide-wood
+```
+
+## GitHub 儲存庫、分支、Pages 來源、正式網址
+- 儲存庫：`https://github.com/peterkuo/slide-wood`（待建立／推送）
+- 分支：`main`（Pages 來源：`main` 根目錄）
+- 正式網址：`https://peterkuo.github.io/slide-wood/`
+
+## 如何查核線上版本與本機待發布內容
+- `git rev-parse HEAD` vs `git ls-remote origin refs/heads/main`
+- `curl https://peterkuo.github.io/slide-wood/version.js`
+
+## 統計、搜尋驗證及索引狀態
+- GoatCounter：`site.js` 僅對 `https://peterkuo.github.io/slide-wood/` 計次，排除參數與本機／離線。
+- Search Console：尚未設定（待需要時再確認）。
+
+## 已測項目與結果、實機待測項目
+- `node --test tools/verify.mjs`：**20/20 PASS**（0 fail / 0 skip；含 18 語系、離線單檔、雙軌快取、GoatCounter 隱私隔離、引擎 BFS/備援/分享編解碼與孤兒控件檢查）。
+- `node ../webapp-kit/tools/stability-lint.mjs slide-wood`：**0 error / 0 warn PASS**。
+- `node ../webapp-kit/tools/stability-smoke.mjs slide-wood`：**5/5 gates PASS**（已於併發槽內執行，修復 `help.onclick` 後重驗）。
+- 自訂 CDP E2E（桌機 `1280×800`＋手機 `390×844`＋`file://` `offline.html`）：**PASS，0 console/page error**（實際滑鼠拖曳、BFS 提示高亮、重整還原、重來＋悔棋還原、無限燒腦 `Par 24`、`#p=` 分享載入、4 步完整通關顯示 `Perfect`、R034 粗體 9 處無星號、R042 `moreApps` 連結於線上與離線單檔皆有效、`de`/`ar` RTL 零水平溢位、觸控區 ≥ 44px）。
+- 實機待測：iOS Safari（主畫面安裝、頂部安全區模糊檢查、觸控拖曳手感）、Android Chrome（安裝與手勢區）。
+
+## 已知限制與下一步
+- BFS 提示與生成在瀏覽器端設有節點上限（提示 55,000、生成 35,000–65,000），避免低階手機卡頓。
+- 若進入 Beta 後收集到回饋，可在轉正版移除 `· Beta` 標記、視需要加入關卡自訂或連勝統計，並補做實機手感微調。

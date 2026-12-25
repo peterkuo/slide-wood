@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f2ede4">
+  <meta name="description" content="Slide Wood — a calm, minimal wooden 6×6 sliding block puzzle with BFS-verified optimal moves, unlimited undo, and 3 daily puzzles. Works offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Slide Wood">
+  <meta property="og:description" content="Slide the terracotta wood block out through the right notch. Daily 3 puzzles & endless BFS-verified levels.">
+  <title>Slide Wood</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./engine.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand-line">
+        <h1 class="app-title" data-text="appTitle">Slide Wood</h1>
+        <span class="version-group" dir="ltr"><small id="version"></small> <span class="author-tag">by TaiOne</span></span>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="mode-bar" aria-label="Puzzle mode">
+      <div class="segmented" role="tablist">
+        <button id="modeDaily" type="button" role="tab" aria-selected="true" data-text="modeDaily">Daily</button>
+        <button id="modeEndless" type="button" role="tab" aria-selected="false" data-text="modeEndless">Endless</button>
+      </div>
+      <div id="dailySlots" class="sub-strip" role="group" aria-label="Daily puzzles">
+        <button id="slot0" type="button" class="pill-btn" data-slot="0">
+          <span class="slot-num">I</span>
+          <svg class="slot-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="slot1" type="button" class="pill-btn" data-slot="1">
+          <span class="slot-num">II</span>
+          <svg class="slot-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="slot2" type="button" class="pill-btn" data-slot="2">
+          <span class="slot-num">III</span>
+          <svg class="slot-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span id="dailyDate" class="meta-label" dir="ltr"></span>
+      </div>
+      <div id="endlessTiers" class="sub-strip" role="group" aria-label="Difficulty" hidden>
+        <button id="tierEasy" type="button" class="pill-btn" data-tier="easy" data-text="easy">Easy</button>
+        <button id="tierMedium" type="button" class="pill-btn" data-tier="medium" data-text="medium">Medium</button>
+        <button id="tierHard" type="button" class="pill-btn" data-tier="hard" data-text="hard">Hard</button>
+        <span id="puzzleBadge" class="meta-label" dir="ltr">#001</span>
+      </div>
+    </nav>
+
+    <section class="stats-bar" aria-label="Stats">
+      <div class="stat-item">
+        <span class="stat-label" data-text="moves">Moves</span>
+        <output id="moves" class="stat-val" dir="ltr">0</output>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" data-text="par">Par</span>
+        <output id="par" class="stat-val" dir="ltr">—</output>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" data-text="best">Best</span>
+        <output id="best" class="stat-val" dir="ltr">—</output>
+      </div>
+      <button id="shareBtn" type="button" class="share-btn" aria-label="Share puzzle">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4l4 4-4 4M17 8H9a4 4 0 0 0-4 4v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="share">Share</span>
+      </button>
+    </section>
+
+    <section class="stage" aria-label="Sliding block board">
+      <div class="tray-wrap">
+        <div class="board-frame">
+          <div id="board" class="board" role="application" aria-label="6 by 6 wooden board">
+            <div class="grid-cells" aria-hidden="true"></div>
+            <div id="hintOverlay" class="hint-overlay" aria-hidden="true" hidden></div>
+            <div id="piecesLayer" class="pieces-layer"></div>
+          </div>
+          <div class="exit-notch" aria-hidden="true">
+            <svg viewBox="0 0 20 20"><path d="M6 10h8M11 6.5L14.5 10 11 13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+
+        <div id="winCard" class="win-card" role="status" aria-live="polite" hidden>
+          <div class="win-seal" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h2 id="winTitle" data-text="solved">Cleared</h2>
+          <p id="winSummary" class="win-summary" dir="ltr"></p>
+          <div class="win-actions">
+            <button id="winShare" type="button" class="win-btn" data-text="share">Share</button>
+            <button id="winReplay" type="button" class="win-btn" data-text="replay">Replay</button>
+            <button id="winNext" type="button" class="win-btn win-primary" data-text="nextPuzzle">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="action-bar" aria-label="Controls">
+      <button id="undoBtn" type="button" class="action-btn">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5L3.5 9.5l4 4M4 9.5h8.5a4 4 0 0 1 0 8H10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="undo">Undo</span>
+      </button>
+      <button id="resetBtn" type="button" class="action-btn">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.76-4.24M16 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="reset">Reset</span>
+      </button>
+      <button id="hintBtn" type="button" class="action-btn">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a5 5 0 0 0-3 9c.6.5 1 1.2 1 2h4c0-.8.4-1.5 1-2a5 5 0 0 0-3-9zM8.2 16.5h3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="hint">Hint</span>
+      </button>
+      <button id="nextBtn" type="button" class="action-btn action-accent">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11M11 5.5L15.5 10 11 14.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="next">Next</span>
+      </button>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="pref-box">
+      <h3 data-text="preferences">Preferences</h3>
+      <label class="toggle-row">
+        <span data-text="soundLabel">Wood tap sound</span>
+        <input id="soundToggle" type="checkbox" checked>
+      </label>
+    </section>
+
+    <p data-text="howToPlay"></p>
+    <p data-text="dailyInfo"></p>
+    <p data-text="controlsInfo"></p>
+    <p id="recordSummary" class="record-line" dir="ltr"></p>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="slide-wood.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <p><a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a></p>
+      <p id="moreAppsWrap"><a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">View other apps by TaiOne ↗</a></p>
+    </footer>
+  </dialog>
+
+  <div id="fatalFallback" class="fatal-fallback" hidden>
+    <p id="fatalText"></p>
+    <button id="fatalReset" type="button">Reset &amp; Reload</button>
+  </div>
+</body>
+</html>

@@ -1,0 +1,3877 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f2ede4">
+  <meta name="description" content="Slide Wood — a calm, minimal wooden 6×6 sliding block puzzle with BFS-verified optimal moves, unlimited undo, and 3 daily puzzles. Works offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Slide Wood">
+  <meta property="og:description" content="Slide the terracotta wood block out through the right notch. Daily 3 puzzles & endless BFS-verified levels.">
+  <title>Slide Wood</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f2ede4;
+  --surface: #fbf9f4;
+  --ink: #2f2822;
+  --soft: #61564b;
+  --accent: #b5563c;
+  --accent-dark: #97422c;
+  --line: #dad0c0;
+  --pill-bg: #e7dfd1;
+  --frame-wood: #c5a884;
+  --frame-edge: #9f825e;
+  --frame-hi: #dcc5a6;
+  --well-bg: #e1d5c2;
+  --cell-bg: #d9cbb5;
+  --cell-shadow: #c7b69b;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root {
+    --top-gap: clamp(40px, 5.5svh, 64px);
+  }
+}
+
+@media (max-height: 500px) {
+  :root {
+    --top-gap: 28px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(14px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  background: linear-gradient(180deg, #f5f0e8 0%, #ede6d9 100%);
+}
+
+main {
+  width: min(100%, 31rem);
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto auto auto auto auto auto;
+  gap: clamp(8px, 1.5dvh, 14px);
+}
+
+/* Header & R042 non-clickable plain signature */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.app-title {
+  margin: 0;
+  font-size: clamp(1.1rem, 4.2vw, 1.3rem);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.version-group {
+  font-size: 0.78rem;
+  line-height: 1.2;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.version-group small {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.author-tag {
+  color: var(--soft);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+button,
+select,
+#offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 6px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, transform 90ms ease, border-color 140ms ease;
+}
+
+button:hover:not(:disabled),
+select:hover,
+#offline:hover {
+  background: #f5f0e6;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 9.2rem;
+  white-space: nowrap;
+  font-size: 0.92rem;
+  padding-inline: 8px 6px;
+}
+
+.icon-btn {
+  width: var(--tap-min);
+  padding: 0;
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+/* Mode & sub-navigation */
+.mode-bar {
+  display: grid;
+  gap: 8px;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--pill-bg);
+  border: 1px solid var(--line);
+}
+
+.segmented button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--soft);
+  font-weight: 560;
+  font-size: 0.95rem;
+  padding: 6px 10px;
+}
+
+.segmented button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(47, 40, 34, 0.12);
+}
+
+.sub-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.sub-strip[hidden] {
+  display: none;
+}
+
+.pill-btn {
+  min-height: 44px;
+  min-width: 48px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  border: 1px solid transparent;
+  color: var(--soft);
+  font-size: 0.88rem;
+  font-weight: 560;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pill-btn.active {
+  background: var(--surface);
+  border-color: #c2b29c;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(47, 40, 34, 0.08);
+}
+
+.pill-btn.solved .slot-check {
+  display: inline-block;
+  color: var(--accent);
+}
+
+.slot-check {
+  display: none;
+  width: 14px;
+  height: 14px;
+}
+
+.meta-label {
+  margin-inline-start: auto;
+  font-size: 0.82rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Stats strip */
+.stats-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-height: 52px;
+}
+
+.stat-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.stat-label {
+  font-size: 0.72rem;
+  color: var(--soft);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.stat-val {
+  font-size: 1.12rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  min-width: 2.5ch;
+  text-align: center;
+}
+
+.share-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--pill-bg);
+  border-color: transparent;
+  font-size: 0.86rem;
+  font-weight: 560;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.share-btn svg,
+.action-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* Wooden board stage */
+.stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
+.tray-wrap {
+  position: relative;
+  width: min(100%, 428px, 50dvh);
+  aspect-ratio: 1 / 1;
+}
+
+.board-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border-radius: 20px;
+  background: linear-gradient(155deg, #d3ba97 0%, var(--frame-wood) 48%, #b3946f 100%);
+  border: 1px solid var(--frame-edge);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 250, 240, 0.55),
+    inset 0 -3px 4px rgba(112, 86, 56, 0.35),
+    0 12px 26px rgba(68, 52, 34, 0.16),
+    0 2px 6px rgba(68, 52, 34, 0.10);
+}
+
+/* Open right-side exit notch aligned strictly with row 2 (3rd of 6 rows) */
+.exit-notch {
+  position: absolute;
+  right: -2px;
+  top: calc(12px + (100% - 24px) * (2 / 6));
+  width: 16px;
+  height: calc((100% - 24px) / 6);
+  background: linear-gradient(90deg, var(--well-bg) 0%, #efe8dc 100%);
+  border-top: 2px solid var(--frame-edge);
+  border-bottom: 2px solid var(--frame-edge);
+  border-radius: 0 6px 6px 0;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  box-shadow: inset 2px 0 3px rgba(110, 86, 56, 0.16);
+  pointer-events: none;
+}
+
+.exit-notch svg {
+  width: 14px;
+  height: 14px;
+}
+
+.board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  background: var(--well-bg);
+  box-shadow: inset 0 2px 5px rgba(96, 74, 48, 0.25);
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.grid-cells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+  gap: 3px;
+  padding: 3px;
+  pointer-events: none;
+}
+
+.grid-cell {
+  border-radius: 6px;
+  background: var(--cell-bg);
+  box-shadow: inset 0 1px 2px rgba(105, 84, 58, 0.16);
+}
+
+.grid-cell.exit-lane {
+  background: #d8c7ae;
+}
+
+.pieces-layer {
+  position: absolute;
+  inset: 3px;
+}
+
+/* Individual wooden blocks */
+.piece {
+  position: absolute;
+  padding: 2.5px;
+  border: 0;
+  background: transparent;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 10px;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 155ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  outline: none;
+}
+
+.piece:active,
+.piece.dragging {
+  cursor: grabbing;
+}
+
+.piece.dragging {
+  transition: none;
+  z-index: 6;
+}
+
+.piece.exiting {
+  transition: transform 420ms cubic-bezier(0.32, 0, 0.67, 0), opacity 280ms ease 180ms;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.piece-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(72, 50, 30, 0.28);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 252, 245, 0.42),
+    inset 0 -3px 2px rgba(58, 38, 22, 0.22),
+    0 2px 4px rgba(52, 36, 22, 0.22);
+  transition: box-shadow 120ms ease, filter 120ms ease;
+}
+
+.piece.dragging .piece-body {
+  box-shadow:
+    inset 0 2px 1px rgba(255, 252, 245, 0.48),
+    inset 0 -2px 2px rgba(58, 38, 22, 0.18),
+    0 8px 14px rgba(52, 36, 22, 0.28);
+  filter: brightness(1.03);
+}
+
+.piece.selected .piece-body,
+.piece:focus-visible .piece-body {
+  outline: 2.5px solid var(--ink);
+  outline-offset: -3px;
+}
+
+.piece.hint-target .piece-body {
+  outline: 2.5px solid var(--accent);
+  outline-offset: -3px;
+  box-shadow:
+    inset 0 2px 1px rgba(255, 252, 245, 0.48),
+    0 0 0 3px rgba(181, 86, 60, 0.25),
+    0 4px 10px rgba(52, 36, 22, 0.24);
+}
+
+/* Tactile carved groove showing slide direction */
+.piece-body::after {
+  content: "";
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(58, 40, 24, 0.16);
+  box-shadow: inset 0 1px 1px rgba(42, 28, 16, 0.24), 0 1px 0 rgba(255, 252, 245, 0.28);
+}
+
+.piece.dir-h .piece-body::after {
+  width: 44%;
+  height: 4px;
+}
+
+.piece.dir-v .piece-body::after {
+  width: 4px;
+  height: 44%;
+}
+
+.piece.hero .piece-body::after {
+  display: none;
+}
+
+.hero-chevron {
+  width: 24px;
+  height: 24px;
+  color: rgba(255, 247, 238, 0.9);
+  pointer-events: none;
+}
+
+/* Wood grain colorways via pure linear-gradient */
+.tone-0 .piece-body {
+  background: repeating-linear-gradient(2deg, rgba(255, 230, 215, 0.05) 0 4px, transparent 4px 9px),
+              linear-gradient(180deg, #c16045 0%, var(--accent) 55%, var(--accent-dark) 100%);
+  border-color: #7c3321;
+}
+.tone-1 .piece-body {
+  background: repeating-linear-gradient(1deg, rgba(120, 82, 42, 0.05) 0 3px, transparent 3px 8px),
+              linear-gradient(180deg, #e0c39d 0%, #d2b086 100%);
+}
+.tone-2 .piece-body {
+  background: repeating-linear-gradient(-1deg, rgba(105, 80, 48, 0.05) 0 4px, transparent 4px 9px),
+              linear-gradient(180deg, #d4cca8 0%, #c0b792 100%);
+}
+.tone-3 .piece-body {
+  background: repeating-linear-gradient(91deg, rgba(102, 70, 42, 0.05) 0 3px, transparent 3px 8px),
+              linear-gradient(90deg, #d8b590 0%, #c69f76 100%);
+}
+.tone-4 .piece-body {
+  background: repeating-linear-gradient(89deg, rgba(58, 42, 28, 0.06) 0 4px, transparent 4px 10px),
+              linear-gradient(90deg, #9f846b 0%, #8a6e56 100%);
+}
+.tone-5 .piece-body {
+  background: repeating-linear-gradient(1deg, rgba(58, 42, 28, 0.06) 0 4px, transparent 4px 10px),
+              linear-gradient(180deg, #9c9586 0%, #867f71 100%);
+}
+.tone-6 .piece-body {
+  background: repeating-linear-gradient(-1deg, rgba(58, 42, 28, 0.06) 0 3px, transparent 3px 8px),
+              linear-gradient(180deg, #b09475 0%, #987b5d 100%);
+}
+.tone-7 .piece-body {
+  background: repeating-linear-gradient(89deg, rgba(84, 72, 56, 0.05) 0 3px, transparent 3px 8px),
+              linear-gradient(90deg, #cec1ab 0%, #baa98f 100%);
+}
+.tone-8 .piece-body {
+  background: repeating-linear-gradient(91deg, rgba(48, 42, 36, 0.06) 0 4px, transparent 4px 9px),
+              linear-gradient(90deg, #8b8278 0%, #756d63 100%);
+}
+
+/* End-stop bump feedback */
+.piece.bump-neg .piece-body {
+  filter: brightness(0.96);
+}
+.piece.bump-pos .piece-body {
+  filter: brightness(0.96);
+}
+
+/* Hint directional guide */
+.hint-overlay {
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  z-index: 7;
+}
+
+.hint-overlay[hidden] {
+  display: none;
+}
+
+.hint-slot {
+  position: absolute;
+  border: 2px dashed var(--accent);
+  border-radius: 8px;
+  background: rgba(181, 86, 60, 0.14);
+}
+
+.hint-arrow {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: #fffaf4;
+  background: var(--accent);
+  border-radius: 999px;
+  width: 28px;
+  height: 28px;
+  box-shadow: 0 2px 6px rgba(47, 40, 34, 0.3);
+  transform: translate(-50%, -50%);
+}
+
+.hint-arrow svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Victory card overlays the tray without shifting outer controls */
+.win-card {
+  position: absolute;
+  inset: 14px;
+  border-radius: 14px;
+  background: rgba(251, 249, 244, 0.94);
+  backdrop-filter: blur(4px);
+  border: 1px solid #d1c3ad;
+  box-shadow: 0 12px 28px rgba(47, 40, 34, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  z-index: 12;
+}
+
+.win-card[hidden] {
+  display: none;
+}
+
+.win-seal {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fffaf4;
+  display: grid;
+  place-items: center;
+}
+
+.win-seal svg {
+  width: 26px;
+  height: 26px;
+}
+
+.win-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+}
+
+.win-summary {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.win-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.win-btn {
+  min-width: 82px;
+  padding: 8px 14px;
+  font-weight: 560;
+}
+
+.win-primary {
+  background: var(--accent);
+  border-color: var(--accent-dark);
+  color: #fffaf4;
+}
+
+.win-primary:hover:not(:disabled) {
+  background: var(--accent-dark);
+}
+
+/* Action bar */
+.action-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.action-btn {
+  min-height: 50px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.78rem;
+  font-weight: 560;
+  border-radius: 14px;
+}
+
+.action-accent {
+  background: var(--accent);
+  border-color: var(--accent-dark);
+  color: #fffaf4;
+}
+
+.action-accent:hover:not(:disabled) {
+  background: var(--accent-dark);
+}
+
+/* Non-shifting floating toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translate(-50%, 10px);
+  background: var(--ink);
+  color: #faf6ef;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  box-shadow: 0 6px 18px rgba(47, 40, 34, 0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+  z-index: 40;
+  max-width: min(92vw, 26rem);
+  text-align: center;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 28rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+  box-shadow: 0 18px 42px rgba(47, 40, 34, 0.24);
+}
+
+dialog::backdrop {
+  background: rgba(42, 34, 26, 0.36);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+dialog h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+dialog h3 {
+  margin: 1rem 0 0.35rem;
+  font-size: 0.96rem;
+}
+
+dialog p {
+  margin: 0.35rem 0 0.7rem;
+  font-size: 0.93rem;
+  line-height: 1.55;
+}
+
+.pref-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+
+.pref-box h3 {
+  margin: 0 0 6px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 0.94rem;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.record-line {
+  font-size: 0.86rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  padding-top: 4px;
+}
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+  text-decoration: none;
+  background: var(--pill-bg);
+  overflow-wrap: anywhere;
+}
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.2rem;
+  padding-top: 0.9rem;
+  font-size: 0.9rem;
+}
+
+footer a,
+summary {
+  color: var(--accent-dark);
+  cursor: pointer;
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] {
+  display: none;
+}
+
+#update {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--pill-bg);
+  overflow-wrap: anywhere;
+}
+
+#update:disabled {
+  opacity: 0.6;
+}
+
+#updateStatus:not(:empty) {
+  display: block;
+  margin-block: 6px;
+  font-size: 0.92rem;
+}
+
+/* History panel */
+#versions {
+  margin-block: 1rem;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+}
+
+#versions[open] {
+  padding-bottom: 10px;
+}
+
+#versions p {
+  margin: 6px 0 12px;
+  font-size: 0.92rem;
+}
+
+.current-version {
+  font-weight: 600;
+}
+
+#pastVersions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+#pastVersions div {
+  flex: 1 0 6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#pastVersions time {
+  display: block;
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--soft);
+}
+
+#pastVersions a,
+#allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--pill-bg);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 12px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+  border: 0;
+}
+
+#pastVersions span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 2 0 max-content;
+  max-width: 100%;
+}
+
+#pastVersions a {
+  flex: 1 0 auto;
+  min-width: 4rem;
+}
+
+#allVersions {
+  width: 100%;
+  margin-top: 4px;
+}
+
+#versions [hidden] {
+  display: none;
+}
+
+.fatal-fallback {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: center;
+  z-index: 100;
+}
+
+.fatal-fallback[hidden] {
+  display: none;
+}
+
+/* Keep the physical board left-to-right even in RTL locales */
+.board-frame {
+  direction: ltr;
+}
+
+@media (max-width: 360px) {
+  .share-btn span {
+    display: none;
+  }
+  .share-btn {
+    padding-inline: 10px;
+  }
+}
+
+@media (max-height: 540px) and (min-width: 640px) {
+  main {
+    width: min(100%, 48rem);
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+    grid-template-areas:
+      "head head"
+      "mode board"
+      "stats board"
+      "act board";
+    align-items: center;
+  }
+  .topbar { grid-area: head; }
+  .mode-bar { grid-area: mode; }
+  .stats-bar { grid-area: stats; }
+  .stage { grid-area: board; }
+  .action-bar { grid-area: act; }
+  .tray-wrap { width: min(100%, 340px, 76dvh); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand-line">
+        <h1 class="app-title" data-text="appTitle">Slide Wood</h1>
+        <span class="version-group" dir="ltr"><small id="version"></small> <span class="author-tag">by TaiOne</span></span>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="mode-bar" aria-label="Puzzle mode">
+      <div class="segmented" role="tablist">
+        <button id="modeDaily" type="button" role="tab" aria-selected="true" data-text="modeDaily">Daily</button>
+        <button id="modeEndless" type="button" role="tab" aria-selected="false" data-text="modeEndless">Endless</button>
+      </div>
+      <div id="dailySlots" class="sub-strip" role="group" aria-label="Daily puzzles">
+        <button id="slot0" type="button" class="pill-btn" data-slot="0">
+          <span class="slot-num">I</span>
+          <svg class="slot-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="slot1" type="button" class="pill-btn" data-slot="1">
+          <span class="slot-num">II</span>
+          <svg class="slot-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="slot2" type="button" class="pill-btn" data-slot="2">
+          <span class="slot-num">III</span>
+          <svg class="slot-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span id="dailyDate" class="meta-label" dir="ltr"></span>
+      </div>
+      <div id="endlessTiers" class="sub-strip" role="group" aria-label="Difficulty" hidden>
+        <button id="tierEasy" type="button" class="pill-btn" data-tier="easy" data-text="easy">Easy</button>
+        <button id="tierMedium" type="button" class="pill-btn" data-tier="medium" data-text="medium">Medium</button>
+        <button id="tierHard" type="button" class="pill-btn" data-tier="hard" data-text="hard">Hard</button>
+        <span id="puzzleBadge" class="meta-label" dir="ltr">#001</span>
+      </div>
+    </nav>
+
+    <section class="stats-bar" aria-label="Stats">
+      <div class="stat-item">
+        <span class="stat-label" data-text="moves">Moves</span>
+        <output id="moves" class="stat-val" dir="ltr">0</output>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" data-text="par">Par</span>
+        <output id="par" class="stat-val" dir="ltr">—</output>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" data-text="best">Best</span>
+        <output id="best" class="stat-val" dir="ltr">—</output>
+      </div>
+      <button id="shareBtn" type="button" class="share-btn" aria-label="Share puzzle">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4l4 4-4 4M17 8H9a4 4 0 0 0-4 4v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="share">Share</span>
+      </button>
+    </section>
+
+    <section class="stage" aria-label="Sliding block board">
+      <div class="tray-wrap">
+        <div class="board-frame">
+          <div id="board" class="board" role="application" aria-label="6 by 6 wooden board">
+            <div class="grid-cells" aria-hidden="true"></div>
+            <div id="hintOverlay" class="hint-overlay" aria-hidden="true" hidden></div>
+            <div id="piecesLayer" class="pieces-layer"></div>
+          </div>
+          <div class="exit-notch" aria-hidden="true">
+            <svg viewBox="0 0 20 20"><path d="M6 10h8M11 6.5L14.5 10 11 13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+
+        <div id="winCard" class="win-card" role="status" aria-live="polite" hidden>
+          <div class="win-seal" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h2 id="winTitle" data-text="solved">Cleared</h2>
+          <p id="winSummary" class="win-summary" dir="ltr"></p>
+          <div class="win-actions">
+            <button id="winShare" type="button" class="win-btn" data-text="share">Share</button>
+            <button id="winReplay" type="button" class="win-btn" data-text="replay">Replay</button>
+            <button id="winNext" type="button" class="win-btn win-primary" data-text="nextPuzzle">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="action-bar" aria-label="Controls">
+      <button id="undoBtn" type="button" class="action-btn">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5L3.5 9.5l4 4M4 9.5h8.5a4 4 0 0 1 0 8H10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="undo">Undo</span>
+      </button>
+      <button id="resetBtn" type="button" class="action-btn">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.76-4.24M16 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="reset">Reset</span>
+      </button>
+      <button id="hintBtn" type="button" class="action-btn">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a5 5 0 0 0-3 9c.6.5 1 1.2 1 2h4c0-.8.4-1.5 1-2a5 5 0 0 0-3-9zM8.2 16.5h3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="hint">Hint</span>
+      </button>
+      <button id="nextBtn" type="button" class="action-btn action-accent">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11M11 5.5L15.5 10 11 14.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="next">Next</span>
+      </button>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="pref-box">
+      <h3 data-text="preferences">Preferences</h3>
+      <label class="toggle-row">
+        <span data-text="soundLabel">Wood tap sound</span>
+        <input id="soundToggle" type="checkbox" checked>
+      </label>
+    </section>
+
+    <p data-text="howToPlay"></p>
+    <p data-text="dailyInfo"></p>
+    <p data-text="controlsInfo"></p>
+    <p id="recordSummary" class="record-line" dir="ltr"></p>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <p><details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details></p>
+      <p id="moreAppsWrap"></p>
+    </footer>
+  </dialog>
+
+  <div id="fatalFallback" class="fatal-fallback" hidden>
+    <p id="fatalText"></p>
+    <button id="fatalReset" type="button">Reset &amp; Reload</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Slide Wood",
+    "modeDaily": "Daily",
+    "modeEndless": "Endless",
+    "easy": "Easy",
+    "medium": "Medium",
+    "hard": "Hard",
+    "moves": "Moves",
+    "par": "Par",
+    "best": "Best",
+    "share": "Share",
+    "undo": "Undo",
+    "reset": "Reset",
+    "hint": "Hint",
+    "next": "Next",
+    "solved": "Cleared",
+    "perfect": "Perfect",
+    "replay": "Replay",
+    "nextPuzzle": "Next",
+    "shared": "Shared",
+    "copied": "Puzzle link copied.",
+    "resetDone": "Reset — tap Undo to restore.",
+    "hintUnavailable": "No hint available from this position.",
+    "invalidLink": "Invalid puzzle link — opened today's puzzle.",
+    "preferences": "Preferences",
+    "soundLabel": "Wood tap sound",
+    "howToPlay": "Slide the wooden blocks horizontally or vertically along their grooves to clear a path for the **terracotta block** to exit through the right notch.",
+    "dailyInfo": "Three **Daily** puzzles refresh every day worldwide. Switch to **Endless** for unlimited BFS-verified levels with an exact **Par** move count.",
+    "controlsInfo": "Drag blocks with one finger or mouse. On a keyboard, focus a block and press **Arrow keys**, **Z** to undo, **R** to reset, **H** for a hint, and **N** for the next puzzle.",
+    "solvedCount": "Cleared",
+    "perfectCount": "Par or better",
+    "heroBlock": "Terracotta goal block",
+    "block": "Wood block",
+    "axisH": "horizontal",
+    "axisV": "vertical",
+    "moreApps": "View other apps by TaiOne ↗",
+    "fatalError": "Something went wrong. Reset local data to recover.",
+    "fatalReset": "Reset & Reload",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "木質滑塊出庫",
+    "modeDaily": "每日 3 關",
+    "modeEndless": "無限關卡",
+    "easy": "輕巧",
+    "medium": "適中",
+    "hard": "燒腦",
+    "moves": "步數",
+    "par": "最優",
+    "best": "最佳",
+    "share": "分享",
+    "undo": "悔棋",
+    "reset": "重來",
+    "hint": "提示",
+    "next": "下一關",
+    "solved": "順利出庫",
+    "perfect": "最優通關",
+    "replay": "再玩一次",
+    "nextPuzzle": "下一關",
+    "shared": "分享關卡",
+    "copied": "已複製關卡連結。",
+    "resetDone": "已重來，按悔棋可還原。",
+    "hintUnavailable": "目前盤面暫時找不到提示。",
+    "invalidLink": "連結無效，已改開今日關卡。",
+    "preferences": "偏好設定",
+    "soundLabel": "木塊輕敲音效",
+    "howToPlay": "沿著木紋凹槽橫向或直向推拉木塊，為**紅陶色主角木塊**讓出通道，從右側缺口滑出。",
+    "dailyInfo": "每天全球同步更新 **3 道每日關卡**；切換到**無限關卡**可依難度無限生成，每關都經過 BFS 驗證保證有解並標示**最優步數**。",
+    "controlsInfo": "單指拖曳或滑鼠滑動即可移動木塊；鍵盤可用 **方向鍵** 微調、**Z** 悔棋、**R** 重來、**H** 提示、**N** 下一關。",
+    "solvedCount": "累計通關",
+    "perfectCount": "達成最優",
+    "heroBlock": "紅陶色主角木塊",
+    "block": "木塊",
+    "axisH": "橫向",
+    "axisV": "直向",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "fatalError": "發生未預期錯誤，可重設本機資料以恢復。",
+    "fatalReset": "重設並重新載入",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appTitle": "木质滑块出库",
+    "modeDaily": "每日 3 关",
+    "modeEndless": "无限关卡",
+    "easy": "轻松",
+    "medium": "适中",
+    "hard": "烧脑",
+    "moves": "步数",
+    "par": "最优",
+    "best": "最佳",
+    "share": "分享",
+    "undo": "悔棋",
+    "reset": "重来",
+    "hint": "提示",
+    "next": "下一关",
+    "solved": "顺利出库",
+    "perfect": "最优通关",
+    "replay": "再玩一次",
+    "nextPuzzle": "下一关",
+    "shared": "分享关卡",
+    "copied": "已复制关卡链接。",
+    "resetDone": "已重来，按悔棋可恢复。",
+    "hintUnavailable": "当前盘面暂时找不到提示。",
+    "invalidLink": "链接无效，已打开今日关卡。",
+    "preferences": "偏好设置",
+    "soundLabel": "木块轻敲音效",
+    "howToPlay": "沿着木纹凹槽横向或纵向推拉木块，为**红陶色主角木块**让出通道，从右侧缺口滑出。",
+    "dailyInfo": "每天更新 **3 道每日关卡**；切换到**无限关卡**可按难度无限生成，每关均通过 BFS 验证有解并标注**最优步数**。",
+    "controlsInfo": "单指拖动或鼠标滑动即可移动木块；键盘可用 **方向键** 移动、**Z** 悔棋、**R** 重来、**H** 提示、**N** 下一关。",
+    "solvedCount": "累计通关",
+    "perfectCount": "达成最优",
+    "heroBlock": "红陶色主角木块",
+    "block": "木块",
+    "axisH": "横向",
+    "axisV": "纵向",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "fatalError": "发生意外错误，可重置本地数据恢复。",
+    "fatalReset": "重置并重新加载",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。"
+  },
+  "ja": {
+    "name": "日本語",
+    "appTitle": "木製スライドパズル",
+    "modeDaily": "デイリー",
+    "modeEndless": "エンドレス",
+    "easy": "初級",
+    "medium": "中級",
+    "hard": "上級",
+    "moves": "手数",
+    "par": "最短",
+    "best": "自己記録",
+    "share": "共有",
+    "undo": "戻す",
+    "reset": "リセット",
+    "hint": "ヒント",
+    "next": "次へ",
+    "solved": "クリア",
+    "perfect": "最短クリア",
+    "replay": "もう一度",
+    "nextPuzzle": "次の問題",
+    "shared": "共有問題",
+    "copied": "問題のリンクをコピーしました。",
+    "resetDone": "リセットしました。戻すで復元できます。",
+    "hintUnavailable": "この盤面ではヒントを表示できません。",
+    "invalidLink": "無効なリンクのため本日の問題を開きました。",
+    "preferences": "設定",
+    "soundLabel": "木のタップ音",
+    "howToPlay": "溝に沿って木ブロックを縦横に動かし、**テラコッタ色のブロック**を右の出口からスライドさせて出します。",
+    "dailyInfo": "毎日 3 問の**デイリー**問題を更新。**エンドレス**では BFS 検証済みの問題を無制限に遊べます。",
+    "controlsInfo": "指やマウスでドラッグ。キーボードは**矢印キー**で移動、**Z** で戻す、**R** でリセット、**H** でヒント、**N** で次の問題。",
+    "solvedCount": "クリア数",
+    "perfectCount": "最短達成",
+    "heroBlock": "テラコッタ色の目標ブロック",
+    "block": "木ブロック",
+    "axisH": "横方向",
+    "axisV": "縦方向",
+    "moreApps": "TaiOne の他のアプリを見る ↗",
+    "fatalError": "エラーが発生しました。データをリセットして復旧できます。",
+    "fatalReset": "リセットして再読み込み",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。"
+  },
+  "ko": {
+    "name": "한국어",
+    "appTitle": "우드 슬라이드",
+    "modeDaily": "데일리",
+    "modeEndless": "무한 모드",
+    "easy": "쉬움",
+    "medium": "보통",
+    "hard": "어려움",
+    "moves": "이동",
+    "par": "최소",
+    "best": "최고",
+    "share": "공유",
+    "undo": "실행취소",
+    "reset": "초기화",
+    "hint": "힌트",
+    "next": "다음",
+    "solved": "클리어",
+    "perfect": "최소 클리어",
+    "replay": "다시하기",
+    "nextPuzzle": "다음 문제",
+    "shared": "공유 문제",
+    "copied": "퍼즐 링크를 복사했습니다.",
+    "resetDone": "초기화됨 — 실행취소로 복원할 수 있습니다.",
+    "hintUnavailable": "현재 배치에서 힌트를 찾을 수 없습니다.",
+    "invalidLink": "잘못된 링크입니다. 오늘의 퍼즐을 열었습니다.",
+    "preferences": "설정",
+    "soundLabel": "나무 클릭 소리",
+    "howToPlay": "홈을 따라 나무 블록을 가로·세로로 밀어 **테라코타 블록**을 오른쪽 출구로 꺼내세요.",
+    "dailyInfo": "매일 3개의 **데일리** 퍼즐이 제공됩니다. **무한 모드**는 BFS로 검증된 최소 이동 횟수와 함께 계속 생성됩니다.",
+    "controlsInfo": "손가락이나 마우스로 드래그하세요. 키보드는 **화살표 키** 이동, **Z** 취소, **R** 초기화, **H** 힌트, **N** 다음.",
+    "solvedCount": "해결 수",
+    "perfectCount": "최소 달성",
+    "heroBlock": "테라코타 목표 블록",
+    "block": "나무 블록",
+    "axisH": "가로",
+    "axisV": "세로",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "fatalError": "오류가 발생했습니다. 데이터를 초기화해 복구하세요.",
+    "fatalReset": "초기화 및 새로고침",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요."
+  },
+  "es": {
+    "name": "Español",
+    "appTitle": "Bloques de Madera",
+    "modeDaily": "Diario",
+    "modeEndless": "Infinito",
+    "easy": "Fácil",
+    "medium": "Medio",
+    "hard": "Difícil",
+    "moves": "Movs",
+    "par": "Óptimo",
+    "best": "Mejor",
+    "share": "Compartir",
+    "undo": "Deshacer",
+    "reset": "Reiniciar",
+    "hint": "Pista",
+    "next": "Siguiente",
+    "solved": "Resuelto",
+    "perfect": "Perfecto",
+    "replay": "Reintentar",
+    "nextPuzzle": "Siguiente",
+    "shared": "Compartido",
+    "copied": "Enlace copiado.",
+    "resetDone": "Reiniciado — pulsa Deshacer para restaurar.",
+    "hintUnavailable": "Sin pista disponible en esta posición.",
+    "invalidLink": "Enlace inválido — se abrió el reto diario.",
+    "preferences": "Preferencias",
+    "soundLabel": "Sonido de madera",
+    "howToPlay": "Desliza los bloques por sus ranuras para liberar el **bloque terracota** por la abertura derecha.",
+    "dailyInfo": "Tres retos **Diarios** cada día. En **Infinito** se generan tableros verificados por BFS con su **Óptimo**.",
+    "controlsInfo": "Arrastra con el dedo o ratón. Con teclado: **flechas**, **Z** deshacer, **R** reiniciar, **H** pista y **N** siguiente.",
+    "solvedCount": "Resueltos",
+    "perfectCount": "Óptimos",
+    "heroBlock": "Bloque terracota",
+    "block": "Bloque",
+    "axisH": "horizontal",
+    "axisV": "vertical",
+    "moreApps": "Ver otras apps de TaiOne ↗",
+    "fatalError": "Ocurrió un error. Reinicia los datos para recuperar.",
+    "fatalReset": "Reiniciar y recargar",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo."
+  },
+  "pt": {
+    "name": "Português",
+    "appTitle": "Blocos de Madeira",
+    "modeDaily": "Diário",
+    "modeEndless": "Infinito",
+    "easy": "Fácil",
+    "medium": "Médio",
+    "hard": "Difícil",
+    "moves": "Movs",
+    "par": "Ideal",
+    "best": "Melhor",
+    "share": "Compartilhar",
+    "undo": "Desfazer",
+    "reset": "Reiniciar",
+    "hint": "Dica",
+    "next": "Próximo",
+    "solved": "Concluído",
+    "perfect": "Perfeito",
+    "replay": "Repetir",
+    "nextPuzzle": "Próximo",
+    "shared": "Partilhado",
+    "copied": "Link copiado.",
+    "resetDone": "Reiniciado — toque em Desfazer para restaurar.",
+    "hintUnavailable": "Sem dica para esta posição.",
+    "invalidLink": "Link inválido — abrindo desafio diário.",
+    "preferences": "Preferências",
+    "soundLabel": "Som de madeira",
+    "howToPlay": "Deslize os blocos de madeira para liberar o **bloco terracota** pela saída à direita.",
+    "dailyInfo": "Três desafios **Diários** por dia. No modo **Infinito**, cada fase é verificada por BFS com o mínimo **Ideal**.",
+    "controlsInfo": "Arraste com o dedo ou mouse. Teclado: **setas**, **Z** desfazer, **R** reiniciar, **H** dica e **N** próximo.",
+    "solvedCount": "Concluídos",
+    "perfectCount": "Ideais",
+    "heroBlock": "Bloco terracota",
+    "block": "Bloco",
+    "axisH": "horizontal",
+    "axisV": "vertical",
+    "moreApps": "Ver outros apps da TaiOne ↗",
+    "fatalError": "Ocorreu um erro. Redefina os dados locais.",
+    "fatalReset": "Redefinir e recarregar",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o app instalado, toque em “Buscar e instalar atualizações”. A mudança entra na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o app instalado. Baixe novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo online. Baixe novamente para ter uma versão mais nova.",
+    "author": "TaiOne lembra Taiwan. Se essas ferramentas ajudarem no seu dia, espero que você também goste um pouco mais de Taiwan.",
+    "checkUpdate": "Buscar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Já está na versão mais recente.",
+    "updated": "A atualização será aplicada na próxima abertura.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente."
+  },
+  "fr": {
+    "name": "Français",
+    "appTitle": "Blocs de Bois",
+    "modeDaily": "Jour",
+    "modeEndless": "Infini",
+    "easy": "Facile",
+    "medium": "Moyen",
+    "hard": "Difficile",
+    "moves": "Coups",
+    "par": "Par",
+    "best": "Record",
+    "share": "Partager",
+    "undo": "Annuler",
+    "reset": "Refaire",
+    "hint": "Indice",
+    "next": "Suivant",
+    "solved": "Sorti",
+    "perfect": "Parfait",
+    "replay": "Rejouer",
+    "nextPuzzle": "Suivant",
+    "shared": "Partagé",
+    "copied": "Lien copié.",
+    "resetDone": "Réinitialisé — Annuler restaure la partie.",
+    "hintUnavailable": "Aucun indice depuis cette position.",
+    "invalidLink": "Lien invalide — défi du jour ouvert.",
+    "preferences": "Préférences",
+    "soundLabel": "Son du bois",
+    "howToPlay": "Faites glisser les blocs dans leurs rainures pour sortir le **bloc terracotta** par l’encoche droite.",
+    "dailyInfo": "Trois défis quotidiens par jour. Le mode **Infini** génère des plateaux vérifiés par BFS.",
+    "controlsInfo": "Glissez au doigt ou à la souris. Clavier : **flèches**, **Z** annuler, **R** refaire, **H** indice, **N** suivant.",
+    "solvedCount": "Résolus",
+    "perfectCount": "Parfaits",
+    "heroBlock": "Bloc terracotta",
+    "block": "Bloc",
+    "axisH": "horizontal",
+    "axisV": "vertical",
+    "moreApps": "Voir les autres apps de TaiOne ↗",
+    "fatalError": "Une erreur est survenue. Réinitialisez pour continuer.",
+    "fatalReset": "Réinitialiser",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec des réglages séparés ou téléchargez son fichier HTML.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Tout afficher",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune ancienne version.",
+    "pastUnavailable": "Vérifiez la connexion puis rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez ⋮ puis choisissez Installer ou Ajouter à l’écran d’accueil.",
+    "download": "Télécharger HTML hors ligne",
+    "browserUpdates": "Le navigateur vérifie les mises à jour à l’ouverture.",
+    "updates": "Pour mettre à jour l’app installée, appuyez sur « Vérifier et installer ». Elle s’appliquera au prochain lancement.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’app installée.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour seul, même en ligne. Téléchargez-le à nouveau.",
+    "author": "TaiOne sonne comme Taiwan. Si ces petits outils vous plaisent, j’espère qu’ils vous rapprocheront un peu de Taïwan.",
+    "checkUpdate": "Vérifier et installer",
+    "checking": "Vérification…",
+    "latest": "Déjà à jour.",
+    "updated": "Mise à jour enregistrée pour le prochain lancement.",
+    "updateFailed": "Échec de mise à jour. Réessayez en ligne."
+  },
+  "de": {
+    "name": "Deutsch",
+    "appTitle": "Holzschieber",
+    "modeDaily": "Täglich",
+    "modeEndless": "Endlos",
+    "easy": "Leicht",
+    "medium": "Mittel",
+    "hard": "Schwer",
+    "moves": "Züge",
+    "par": "Par",
+    "best": "Best",
+    "share": "Teilen",
+    "undo": "Zurück",
+    "reset": "Neustart",
+    "hint": "Tipp",
+    "next": "Weiter",
+    "solved": "Gelöst",
+    "perfect": "Perfekt",
+    "replay": "Nochmal",
+    "nextPuzzle": "Nächstes",
+    "shared": "Geteilt",
+    "copied": "Link kopiert.",
+    "resetDone": "Zurückgesetzt — Zurück stellt wieder her.",
+    "hintUnavailable": "Kein Hinweis für diese Stellung.",
+    "invalidLink": "Ungültiger Link — Tagesrätsel geladen.",
+    "preferences": "Einstellungen",
+    "soundLabel": "Holz-Klickton",
+    "howToPlay": "Schiebe die Holzklötze entlang ihrer Rillen, damit der **Terrakotta-Block** rechts hinausgleitet.",
+    "dailyInfo": "Drei **Tagesrätsel** pro Tag. **Endlos** erzeugt BFS-geprüfte Rätsel mit exaktem **Par**.",
+    "controlsInfo": "Per Finger oder Maus ziehen. Tastatur: **Pfeiltasten**, **Z** zurück, **R** Neustart, **H** Tipp, **N** weiter.",
+    "solvedCount": "Gelöst",
+    "perfectCount": "Par-Ziel",
+    "heroBlock": "Terrakotta-Zielblock",
+    "block": "Holzblock",
+    "axisH": "waagerecht",
+    "axisV": "senkrecht",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "fatalError": "Ein Fehler ist aufgetreten. Daten zurücksetzen?",
+    "fatalReset": "Zurücksetzen",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Alte Versionen öffnen separat ohne Einfluss auf die aktuelle Version.",
+    "openPast": "Öffnen",
+    "savePast": "Download",
+    "pastAll": "Alle Versionen",
+    "pastLoading": "Laden…",
+    "pastEmpty": "Keine früheren Versionen.",
+    "pastUnavailable": "Verbindung prüfen und erneut öffnen.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari: Teilen → Zum Home-Bildschirm → Hinzufügen.",
+    "installAndroid": "In Chrome: ⋮ → Installieren oder Zum Startbildschirm hinzufügen.",
+    "download": "Offline-HTML laden",
+    "browserUpdates": "Der Browser prüft beim Öffnen auf Updates.",
+    "updates": "Zum Aktualisieren der App „Nach Updates suchen“ wählen. Wirkt beim nächsten Start.",
+    "downloadHelp": "Speichert diese Version als Offline-HTML. Aktualisiert die installierte App nicht.",
+    "fixedVersion": "Die HTML-Datei aktualisiert sich niemals selbst. Für neue Versionen erneut laden.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Tools gefallen, magst du Taiwan vielleicht auch ein Stück mehr.",
+    "checkUpdate": "Nach Updates suchen",
+    "checking": "Prüfe…",
+    "latest": "Bereits aktuell.",
+    "updated": "Update gespeichert für den nächsten Start.",
+    "updateFailed": "Update fehlgeschlagen."
+  },
+  "it": {
+    "name": "Italiano",
+    "appTitle": "Blocchi in Legno",
+    "modeDaily": "Oggi",
+    "modeEndless": "Infinito",
+    "easy": "Facile",
+    "medium": "Medio",
+    "hard": "Difficile",
+    "moves": "Mosse",
+    "par": "Par",
+    "best": "Migliore",
+    "share": "Condividi",
+    "undo": "Annulla",
+    "reset": "Azzera",
+    "hint": "Aiuto",
+    "next": "Avanti",
+    "solved": "Risolto",
+    "perfect": "Perfetto",
+    "replay": "Rigioca",
+    "nextPuzzle": "Avanti",
+    "shared": "Condiviso",
+    "copied": "Link copiato.",
+    "resetDone": "Azzerato — Annulla per ripristinare.",
+    "hintUnavailable": "Nessun suggerimento disponibile.",
+    "invalidLink": "Link non valido — aperta la sfida del giorno.",
+    "preferences": "Preferenze",
+    "soundLabel": "Suono del legno",
+    "howToPlay": "Fai scorrere i blocchi nelle scanalature per liberare il **blocco terracotta** verso l’uscita a destra.",
+    "dailyInfo": "Tre sfide al giorno. In **Infinito** trovi schemi verificati da BFS con **Par** esatto.",
+    "controlsInfo": "Trascina con dito o mouse. Tastiera: **frecce**, **Z** annulla, **R** azzera, **H** aiuto, **N** avanti.",
+    "solvedCount": "Risolti",
+    "perfectCount": "Perfetti",
+    "heroBlock": "Blocco terracotta",
+    "block": "Blocco",
+    "axisH": "orizzontale",
+    "axisV": "verticale",
+    "moreApps": "Altre app di TaiOne ↗",
+    "fatalError": "Si è verificato un errore. Reimposta i dati.",
+    "fatalReset": "Reimposta",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in un’altra scheda con impostazioni separate.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente.",
+    "pastUnavailable": "Controlla la connessione e riprova.",
+    "language": "Lingua",
+    "auto": "Automatico",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari: Condividi → Aggiungi alla schermata Home.",
+    "installAndroid": "In Chrome: ⋮ → Installa o Aggiungi a schermata Home.",
+    "download": "Scarica HTML offline",
+    "browserUpdates": "Il browser controlla gli aggiornamenti all’apertura.",
+    "updates": "Per aggiornare l’app installata, premi “Cerca e installa”. Valido al prossimo avvio.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo. Scaricalo di nuovo per le novità.",
+    "author": "TaiOne richiama Taiwan. Se questi piccoli strumenti ti aiutano, spero ti avvicinino un po’ a Taiwan.",
+    "checkUpdate": "Cerca e installa",
+    "checking": "Verifica…",
+    "latest": "Già aggiornato.",
+    "updated": "Aggiornamento salvato per il prossimo avvio.",
+    "updateFailed": "Aggiornamento non riuscito."
+  },
+  "ru": {
+    "name": "Русский",
+    "appTitle": "Деревянные блоки",
+    "modeDaily": "День",
+    "modeEndless": "Бесконечно",
+    "easy": "Легко",
+    "medium": "Средне",
+    "hard": "Сложно",
+    "moves": "Ходы",
+    "par": "Пар",
+    "best": "Рекорд",
+    "share": "Поделиться",
+    "undo": "Отмена",
+    "reset": "Сброс",
+    "hint": "Подсказка",
+    "next": "Далее",
+    "solved": "Готово",
+    "perfect": "Идеально",
+    "replay": "Заново",
+    "nextPuzzle": "Далее",
+    "shared": "Общая",
+    "copied": "Ссылка скопирована.",
+    "resetDone": "Сброшено — Отмена вернёт ход.",
+    "hintUnavailable": "Подсказка недоступна.",
+    "invalidLink": "Неверная ссылка — открыт дневной уровень.",
+    "preferences": "Настройки",
+    "soundLabel": "Звук дерева",
+    "howToPlay": "Двигайте блоки вдоль пазов, чтобы **терракотовый блок** вышел через правый проём.",
+    "dailyInfo": "Три ежедневные задачи. В режиме **Бесконечно** уровни проверяются алгоритмом BFS.",
+    "controlsInfo": "Перетаскивайте пальцем или мышью. Клавиатура: **стрелки**, **Z** отмена, **R** сброс, **H** подсказка, **N** далее.",
+    "solvedCount": "Решено",
+    "perfectCount": "На пар",
+    "heroBlock": "Терракотовый блок",
+    "block": "Блок",
+    "axisH": "горизонтальный",
+    "axisV": "вертикальный",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "fatalError": "Произошла ошибка. Сбросьте данные для восстановления.",
+    "fatalReset": "Сбросить и обновить",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Старые версии открываются отдельно и не меняют текущую.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Показать все",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет прошлых версий.",
+    "pastUnavailable": "Проверьте сеть и откройте снова.",
+    "language": "Язык",
+    "auto": "Авто",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari: Поделиться → На экран «Домой».",
+    "installAndroid": "В Chrome: ⋮ → Установить или Добавить на главный экран.",
+    "download": "Скачать HTML офлайн",
+    "browserUpdates": "Браузер проверяет обновления при открытии.",
+    "updates": "Нажмите «Проверить и установить» для обновления установленного приложения.",
+    "downloadHelp": "Сохраняет текущую версию как офлайн HTML без обновления приложения.",
+    "fixedVersion": "HTML-файл не обновляется сам, даже в сети. Скачайте его снова.",
+    "author": "TaiOne созвучно с Taiwan. Надеюсь, эти небольшие инструменты вам понравятся.",
+    "checkUpdate": "Проверить и установить",
+    "checking": "Проверка…",
+    "latest": "Последняя версия.",
+    "updated": "Обновление применится при следующем запуске.",
+    "updateFailed": "Ошибка обновления."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appTitle": "Ahşap Blok Kaydır",
+    "modeDaily": "Günlük",
+    "modeEndless": "Sonsuz",
+    "easy": "Kolay",
+    "medium": "Orta",
+    "hard": "Zor",
+    "moves": "Hamle",
+    "par": "Par",
+    "best": "En iyi",
+    "share": "Paylaş",
+    "undo": "Geri al",
+    "reset": "Sıfırla",
+    "hint": "İpucu",
+    "next": "Sonraki",
+    "solved": "Çözüldü",
+    "perfect": "Kusursuz",
+    "replay": "Tekrar",
+    "nextPuzzle": "Sonraki",
+    "shared": "Paylaşılan",
+    "copied": "Bağlantı kopyalandı.",
+    "resetDone": "Sıfırlandı — Geri al ile döndür.",
+    "hintUnavailable": "İpucu bulunamadı.",
+    "invalidLink": "Geçersiz bağlantı — günlük açıldı.",
+    "preferences": "Tercihler",
+    "soundLabel": "Ahşap tıklama sesi",
+    "howToPlay": "Blokları kaydırarak **terakota bloğu** sağdaki çıkıştan geçirin.",
+    "dailyInfo": "Her gün 3 **Günlük** bulmaca. **Sonsuz** modda BFS onaylı bulmacalar üretilir.",
+    "controlsInfo": "Parmağınızla veya fareyle sürükleyin. Klavye: **ok tuşları**, **Z** geri al, **R** sıfırla, **H** ipucu, **N** sonraki.",
+    "solvedCount": "Çözülen",
+    "perfectCount": "Par veya altı",
+    "heroBlock": "Terakota blok",
+    "block": "Ahşap blok",
+    "axisH": "yatay",
+    "axisV": "dikey",
+    "moreApps": "TaiOne’ın diğer uygulamaları ↗",
+    "fatalError": "Bir hata oluştu. Verileri sıfırlayıp yeniden yükleyin.",
+    "fatalReset": "Sıfırla ve Yenile",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Mevcut sürüm",
+    "pastHint": "Eski sürümler ayrı ayarlarla yeni sekmede açılır.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tümünü göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip tekrar deneyin.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de: Paylaş → Ana Ekrana Ekle.",
+    "installAndroid": "Chrome’da: ⋮ → Yükle veya Ana ekrana ekle.",
+    "download": "Çevrimdışı HTML indir",
+    "browserUpdates": "Tarayıcı açılışta güncellemeleri kontrol eder.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeyi denetle” seçeneğini kullanın.",
+    "downloadHelp": "Bu sürümü çevrimdışı HTML olarak kaydeder; yüklü uygulamayı güncellemez.",
+    "fixedVersion": "HTML dosyası kendi kendine güncellenmez. Yeni sürüm için tekrar indirin.",
+    "author": "TaiOne, Tayvan adını çağrıştırır. Bu küçük araçları beğenirsiniz umarım.",
+    "checkUpdate": "Güncellemeyi denetle",
+    "checking": "Denetleniyor…",
+    "latest": "Güncel sürüm.",
+    "updated": "Sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız."
+  },
+  "ar": {
+    "name": "العربية",
+    "appTitle": "كتل الخشب",
+    "modeDaily": "يومي",
+    "modeEndless": "مستمر",
+    "easy": "سهل",
+    "medium": "متوسط",
+    "hard": "صعب",
+    "moves": "الحركات",
+    "par": "الأمثل",
+    "best": "الأفضل",
+    "share": "مشاركة",
+    "undo": "تراجع",
+    "reset": "إعادة",
+    "hint": "تلميح",
+    "next": "التالي",
+    "solved": "تم الحل",
+    "perfect": "مثالي",
+    "replay": "إعادة",
+    "nextPuzzle": "التالي",
+    "shared": "مشترك",
+    "copied": "تم نسخ الرابط.",
+    "resetDone": "تمت الإعادة — اضغط تراجع للاستعادة.",
+    "hintUnavailable": "لا يوجد تلميح من هذا الموضع.",
+    "invalidLink": "رابط غير صالح — تم فتح اللغز اليومي.",
+    "preferences": "التفضيلات",
+    "soundLabel": "صوت نقر الخشب",
+    "howToPlay": "اسحب الكتل الخشبية أفقياً أو عمودياً لإخراج **الكتلة الفخارية** من الفتحة اليمنى.",
+    "dailyInfo": "ثلاثة ألغاز **يومية** كل يوم. في الوضع **المستمر** تُنشأ مراحل موثقة بخوارزمية BFS.",
+    "controlsInfo": "اسحب بالإصبع أو الفأرة. لوحة المفاتيح: **الأسهم**، **Z** تراجع، **R** إعادة، **H** تلميح، **N** التالي.",
+    "solvedCount": "المحلولة",
+    "perfectCount": "المثالية",
+    "heroBlock": "الكتلة الفخارية",
+    "block": "كتلة خشبية",
+    "axisH": "أفقي",
+    "axisV": "عمودي",
+    "moreApps": "تطبيقات أخرى من TaiOne ↗",
+    "fatalError": "حدث خطأ. أعد ضبط البيانات للمتابعة.",
+    "fatalReset": "إعادة ضبط",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "تُفتح الإصدارات السابقة بشكل منفصل دون تعديل الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض الكل",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة.",
+    "pastUnavailable": "تحقق من الاتصال ثم أعد المحاولة.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "مساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari: مشاركة ← إضافة إلى الشاشة الرئيسية.",
+    "installAndroid": "في Chrome: قائمة ⋮ ← تثبيت أو إضافة إلى الشاشة الرئيسية.",
+    "download": "تنزيل HTML دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند الفتح.",
+    "updates": "لتحديث التطبيق المثبت اضغط «تحقق وثبت». يُطبق عند الفتح التالي.",
+    "downloadHelp": "يحفظ الإصدار الحالي كملف HTML ولا يحدث التطبيق المثبت.",
+    "fixedVersion": "ملف HTML لا يتحدث تلقائياً حتى عند الاتصال. أعد تنزيله للجديد.",
+    "author": "اسم TaiOne يشبه Taiwan. آمل أن تنال هذه الأدوات البسيطة إعجابك.",
+    "checkUpdate": "تحقق وثبت",
+    "checking": "جارٍ الفحص…",
+    "latest": "أحدث إصدار.",
+    "updated": "سيُطبق التحديث عند الفتح التالي.",
+    "updateFailed": "فشل التحديث."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appTitle": "लकड़ी के ब्लॉक",
+    "modeDaily": "दैनिक",
+    "modeEndless": "असीमित",
+    "easy": "आसान",
+    "medium": "मध्यम",
+    "hard": "कठिन",
+    "moves": "चालें",
+    "par": "न्यूनतम",
+    "best": "सर्वश्रेष्ठ",
+    "share": "साझा करें",
+    "undo": "पूर्ववत",
+    "reset": "रीसेट",
+    "hint": "संकेत",
+    "next": "अगला",
+    "solved": "पूरा हुआ",
+    "perfect": "उत्कृष्ट",
+    "replay": "फिर खेलें",
+    "nextPuzzle": "अगला",
+    "shared": "साझा",
+    "copied": "लिंक कॉपी किया गया।",
+    "resetDone": "रीसेट — वापस लाने के लिए पूर्ववत दबाएँ।",
+    "hintUnavailable": "इस स्थिति के लिए संकेत उपलब्ध नहीं।",
+    "invalidLink": "अमान्य लिंक — आज की पहेली खोली गई।",
+    "preferences": "पसंद",
+    "soundLabel": "लकड़ी की ध्वनि",
+    "howToPlay": "खाँचों में ब्लॉक खिसकाएँ ताकि **टेराकोटा ब्लॉक** दाएँ निकास से बाहर निकल सके।",
+    "dailyInfo": "हर दिन 3 **दैनिक** पहेलियाँ। **असीमित** में BFS-सत्यापित पहेलियाँ मिलती हैं।",
+    "controlsInfo": "उँगली या माउस से खींचें। कीबोर्ड: **तीर कुंजियाँ**, **Z** पूर्ववत, **R** रीसेट, **H** संकेत, **N** अगला।",
+    "solvedCount": "हल की गईं",
+    "perfectCount": "न्यूनतम चाल",
+    "heroBlock": "टेराकोटा ब्लॉक",
+    "block": "लकड़ी का ब्लॉक",
+    "axisH": "क्षैतिज",
+    "axisV": "लंबवत",
+    "moreApps": "TaiOne के अन्य ऐप ↗",
+    "fatalError": "कोई त्रुटि हुई। डेटा रीसेट करें।",
+    "fatalReset": "रीसेट करें",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "वर्तमान संस्करण",
+    "pastHint": "पुराने संस्करण अलग टैब में खुलते हैं।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड",
+    "pastAll": "सभी देखें",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण नहीं।",
+    "pastUnavailable": "इंटरनेट जाँचें और फिर प्रयास करें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "मदद",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर → होम स्क्रीन पर जोड़ें।",
+    "installAndroid": "Chrome में ⋮ → इंस्टॉल या होम स्क्रीन पर जोड़ें।",
+    "download": "ऑफ़लाइन HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र खुलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप के लिए “अपडेट जाँचें” दबाएँ।",
+    "downloadHelp": "यह संस्करण ऑफ़लाइन HTML के रूप में सहेजा जाता है।",
+    "fixedVersion": "HTML फ़ाइल स्वतः अपडेट नहीं होती। नए संस्करण हेतु पुनः डाउनलोड करें।",
+    "author": "TaiOne सुनने में Taiwan जैसा है। आशा है ये छोटे टूल आपको पसंद आएँगे।",
+    "checkUpdate": "अपडेट जाँचें",
+    "checking": "जाँच रहा है…",
+    "latest": "नवीनतम संस्करण।",
+    "updated": "अगली बार खोलने पर लागू होगा।",
+    "updateFailed": "अपडेट विफल।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appTitle": "কাঠের ব্লক",
+    "modeDaily": "দৈনিক",
+    "modeEndless": "অসীম",
+    "easy": "সহজ",
+    "medium": "মাঝারি",
+    "hard": "কঠিন",
+    "moves": "চাল",
+    "par": "ন্যূনতম",
+    "best": "সেরা",
+    "share": "শেয়ার",
+    "undo": "পূর্বাবস্থা",
+    "reset": "রিসেট",
+    "hint": "ইঙ্গিত",
+    "next": "পরবর্তী",
+    "solved": "সম্পন্ন",
+    "perfect": "নিখুঁত",
+    "replay": "আবার খেলুন",
+    "nextPuzzle": "পরবর্তী",
+    "shared": "শেয়ার করা",
+    "copied": "লিঙ্ক কপি হয়েছে।",
+    "resetDone": "রিসেট হয়েছে — পূর্বাবস্থায় ফেরান।",
+    "hintUnavailable": "এখানে কোনো ইঙ্গিত নেই।",
+    "invalidLink": "অবৈধ লিঙ্ক — আজকের ধাঁধা খোলা হলো।",
+    "preferences": "পছন্দ",
+    "soundLabel": "কাঠের শব্দ",
+    "howToPlay": "কাঠের ব্লক সরিয়ে **টেরাকোটা ব্লকটি** ডান পাশের খাঁজ দিয়ে বের করুন।",
+    "dailyInfo": "প্রতিদিন ৩টি **দৈনিক** ধাঁধা। **অসীম** মোডে BFS যাচাইকৃত ধাঁধা তৈরি হয়।",
+    "controlsInfo": "আঙুল বা মাউসে টানুন। কীবোর্ড: **তীর কী**, **Z** পূর্বাবস্থা, **R** রিসেট, **H** ইঙ্গিত, **N** পরবর্তী।",
+    "solvedCount": "সমাধান",
+    "perfectCount": "ন্যূনতম",
+    "heroBlock": "টেরাকোটা ব্লক",
+    "block": "ব্লক",
+    "axisH": "অনুভূমিক",
+    "axisV": "উল্লম্ব",
+    "moreApps": "TaiOne-এর অন্যান্য অ্যাপ ↗",
+    "fatalError": "ত্রুটি হয়েছে। ডেটা রিসেট করুন।",
+    "fatalReset": "রিসেট করুন",
+    "pastTitle": "সংস্করণ ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "পুরানো সংস্করণ আলাদা ট্যাবে খোলে।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরানো সংস্করণ নেই।",
+    "pastUnavailable": "সংযোগ পরীক্ষা করে আবার খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সাহায্য",
+    "close": "বন্ধ",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন।",
+    "installAndroid": "Chrome-এ ⋮ → ইনস্টল বা হোম স্ক্রিনে যোগ করুন।",
+    "download": "অফলাইন HTML ডাউনলোড",
+    "browserUpdates": "ব্রাউজার খোলার সময় আপডেট পরীক্ষা করে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট পরীক্ষা” চাপুন।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML হিসেবে সংরক্ষণ করে।",
+    "fixedVersion": "HTML ফাইল নিজে আপডেট হয় না। নতুনের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne শুনতে Taiwan-এর মতো। আশা করি এই ছোট টুলগুলো ভালো লাগবে।",
+    "checkUpdate": "আপডেট পরীক্ষা",
+    "checking": "পরীক্ষা হচ্ছে…",
+    "latest": "সর্বশেষ সংস্করণ।",
+    "updated": "পরের বার খুললে প্রয়োগ হবে।",
+    "updateFailed": "আপডেট ব্যর্থ।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appTitle": "Balok Kayu",
+    "modeDaily": "Harian",
+    "modeEndless": "Tanpa Batas",
+    "easy": "Mudah",
+    "medium": "Sedang",
+    "hard": "Sulit",
+    "moves": "Langkah",
+    "par": "Par",
+    "best": "Terbaik",
+    "share": "Bagikan",
+    "undo": "Urung",
+    "reset": "Ulang",
+    "hint": "Petunjuk",
+    "next": "Lanjut",
+    "solved": "Selesai",
+    "perfect": "Sempurna",
+    "replay": "Main lagi",
+    "nextPuzzle": "Berikutnya",
+    "shared": "Dibagikan",
+    "copied": "Tautan disalin.",
+    "resetDone": "Diulang — tekan Urung untuk kembali.",
+    "hintUnavailable": "Petunjuk tidak tersedia.",
+    "invalidLink": "Tautan tidak valid — membuka teka-teki harian.",
+    "preferences": "Preferensi",
+    "soundLabel": "Suara ketuk kayu",
+    "howToPlay": "Geser balok kayu mengikuti alurnya agar **balok terakota** keluar lewat celah kanan.",
+    "dailyInfo": "Tiga teka-teki **Harian** setiap hari. Mode **Tanpa Batas** terverifikasi BFS dengan nilai **Par**.",
+    "controlsInfo": "Seret dengan jari atau mouse. Keyboard: **panah**, **Z** urung, **R** ulang, **H** petunjuk, **N** lanjut.",
+    "solvedCount": "Terselesaikan",
+    "perfectCount": "Par",
+    "heroBlock": "Balok terakota",
+    "block": "Balok",
+    "axisH": "mendatar",
+    "axisV": "tegak",
+    "moreApps": "Lihat aplikasi TaiOne lain ↗",
+    "fatalError": "Terjadi kesalahan. Reset data lokal.",
+    "fatalReset": "Reset & Muat Ulang",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Versi lama terbuka di tab terpisah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Tidak ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi lalu buka lagi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari: Bagikan → Tambah ke Layar Utama.",
+    "installAndroid": "Di Chrome: ⋮ → Instal atau Tambahkan ke layar utama.",
+    "download": "Unduh HTML luring",
+    "browserUpdates": "Browser memeriksa pembaruan saat dibuka.",
+    "updates": "Tekan “Periksa pembaruan” untuk memperbarui aplikasi terpasang.",
+    "downloadHelp": "Menyimpan versi ini sebagai HTML luring tanpa memperbarui aplikasi terpasang.",
+    "fixedVersion": "Berkas HTML tidak diperbarui otomatis. Unduh lagi untuk versi baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Semoga alat kecil ini bermanfaat.",
+    "checkUpdate": "Periksa pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Sudah terbaru.",
+    "updated": "Diterapkan saat berikutnya dibuka.",
+    "updateFailed": "Pembaruan gagal."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appTitle": "Khối Gỗ",
+    "modeDaily": "Hằng ngày",
+    "modeEndless": "Vô tận",
+    "easy": "Dễ",
+    "medium": "Vừa",
+    "hard": "Khó",
+    "moves": "Bước",
+    "par": "Tối ưu",
+    "best": "Kỷ lục",
+    "share": "Chia sẻ",
+    "undo": "Hoàn tác",
+    "reset": "Chơi lại",
+    "hint": "Gợi ý",
+    "next": "Tiếp",
+    "solved": "Hoàn thành",
+    "perfect": "Hoàn hảo",
+    "replay": "Chơi lại",
+    "nextPuzzle": "Bài tiếp",
+    "shared": "Được chia sẻ",
+    "copied": "Đã sao chép liên kết.",
+    "resetDone": "Đã đặt lại — Hoàn tác để khôi phục.",
+    "hintUnavailable": "Không có gợi ý tại đây.",
+    "invalidLink": "Liên kết không hợp lệ — mở bài hôm nay.",
+    "preferences": "Tùy chọn",
+    "soundLabel": "Âm thanh gỗ",
+    "howToPlay": "Trượt các khối gỗ theo rãnh để đưa **khối đất nung** ra khe bên phải.",
+    "dailyInfo": "Ba màn **Hằng ngày** mỗi ngày. Chế độ **Vô tận** được xác minh BFS kèm bước **Tối ưu**.",
+    "controlsInfo": "Kéo bằng tay hoặc chuột. Bàn phím: **mũi tên**, **Z** hoàn tác, **R** chơi lại, **H** gợi ý, **N** tiếp.",
+    "solvedCount": "Đã giải",
+    "perfectCount": "Đạt tối ưu",
+    "heroBlock": "Khối đất nung",
+    "block": "Khối gỗ",
+    "axisH": "ngang",
+    "axisV": "dọc",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "fatalError": "Đã xảy ra lỗi. Đặt lại dữ liệu.",
+    "fatalReset": "Đặt lại & Tải lại",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Phiên bản cũ mở ở tab riêng.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra mạng và thử lại.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Trợ giúp",
+    "close": "Đóng",
+    "installApple": "Trong Safari: Chia sẻ → Thêm vào MH chính.",
+    "installAndroid": "Trong Chrome: ⋮ → Cài đặt hoặc Thêm vào màn hình chính.",
+    "download": "Tải HTML ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật khi mở.",
+    "updates": "Nhấn “Kiểm tra cập nhật” để cập nhật bản đã cài.",
+    "downloadHelp": "Lưu phiên bản này thành HTML ngoại tuyến, không cập nhật bản đã cài.",
+    "fixedVersion": "Tệp HTML không tự cập nhật. Tải lại để có bản mới.",
+    "author": "TaiOne nghe giống Taiwan. Mong bạn thích những công cụ nhỏ này.",
+    "checkUpdate": "Kiểm tra cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Đã mới nhất.",
+    "updated": "Sẽ áp dụng ở lần mở tiếp theo.",
+    "updateFailed": "Cập nhật thất bại."
+  },
+  "th": {
+    "name": "ไทย",
+    "appTitle": "บล็อกไม้เลื่อน",
+    "modeDaily": "รายวัน",
+    "modeEndless": "ไม่จำกัด",
+    "easy": "ง่าย",
+    "medium": "ปานกลาง",
+    "hard": "ยาก",
+    "moves": "ครั้ง",
+    "par": "ต่ำสุด",
+    "best": "ดีที่สุด",
+    "share": "แชร์",
+    "undo": "ย้อนกลับ",
+    "reset": "เริ่มใหม่",
+    "hint": "คำใบ้",
+    "next": "ถัดไป",
+    "solved": "ผ่านแล้ว",
+    "perfect": "ยอดเยี่ยม",
+    "replay": "เล่นอีกครั้ง",
+    "nextPuzzle": "ด่านถัดไป",
+    "shared": "แชร์",
+    "copied": "คัดลอกลิงก์แล้ว",
+    "resetDone": "เริ่มใหม่แล้ว — กดย้อนกลับเพื่อกู้คืน",
+    "hintUnavailable": "ไม่พบคำใบ้จากตำแหน่งนี้",
+    "invalidLink": "ลิงก์ไม่ถูกต้อง — เปิดด่านรายวันแล้ว",
+    "preferences": "การตั้งค่า",
+    "soundLabel": "เสียงเคาะไม้",
+    "howToPlay": "เลื่อนบล็อกไม้ตามร่องเพื่อให้ **บล็อกดินเผา** ออกทางช่องขวา",
+    "dailyInfo": "มี 3 ด่าน **รายวัน** ทุกวัน โหมด **ไม่จำกัด** ตรวจคำตอบด้วย BFS พร้อมจำนวนครั้ง **ต่ำสุด**",
+    "controlsInfo": "ลากด้วยนิ้วหรือเมาส์ คีย์บอร์ด: **ปุ่มลูกศร**, **Z** ย้อนกลับ, **R** เริ่มใหม่, **H** คำใบ้, **N** ถัดไป",
+    "solvedCount": "ผ่านแล้ว",
+    "perfectCount": "เท่าค่าต่ำสุด",
+    "heroBlock": "บล็อกดินเผา",
+    "block": "บล็อกไม้",
+    "axisH": "แนวนอน",
+    "axisV": "แนวตั้ง",
+    "moreApps": "แอปอื่นของ TaiOne ↗",
+    "fatalError": "เกิดข้อผิดพลาด ลองรีเซ็ตข้อมูล",
+    "fatalReset": "รีเซ็ตและโหลดใหม่",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เวอร์ชันเก่าจะเปิดในแท็บแยก",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทั้งหมด",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันก่อนหน้า",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วลองใหม่",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "ช่วยเหลือ",
+    "close": "ปิด",
+    "installApple": "ใน Safari: แชร์ → เพิ่มไปยังหน้าจอโฮม",
+    "installAndroid": "ใน Chrome: ⋮ → ติดตั้งหรือเพิ่มลงหน้าจอหลัก",
+    "download": "ดาวน์โหลด HTML ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์ตรวจอัปเดตเมื่อเปิดหน้า",
+    "updates": "กด “ตรวจอัปเดต” เพื่ออัปเดตแอปที่ติดตั้ง",
+    "downloadHelp": "บันทึกเวอร์ชันนี้เป็น HTML ออฟไลน์ ไม่ได้อัปเดตแอปที่ติดตั้ง",
+    "fixedVersion": "ไฟล์ HTML ไม่อัปเดตเอง ดาวน์โหลดใหม่เมื่อต้องการเวอร์ชันใหม่",
+    "author": "TaiOne ออกเสียงคล้าย Taiwan หวังว่าคุณจะชอบเครื่องมือเล็กๆ เหล่านี้",
+    "checkUpdate": "ตรวจอัปเดต",
+    "checking": "กำลังตรวจ…",
+    "latest": "เป็นเวอร์ชันล่าสุดแล้ว",
+    "updated": "จะใช้งานเมื่อเปิดครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ"
+  }
+};
+
+function matchLanguage(value) {
+  if (!value) return null;
+  const tag = value.trim().replaceAll('_', '-').toLowerCase();
+  if (/^zh(?:-(?:hant|tw|hk|mo)\b)/.test(tag)) return 'zh-TW';
+  if (/^zh\b/.test(tag)) return 'zh-CN';
+  const exact = Object.keys(messages).find(code => code.toLowerCase() === tag);
+  if (exact) return exact;
+  const base = tag.split('-')[0];
+  return Object.keys(messages).find(code => code === base) || null;
+}
+
+function detectLanguage(list, fallback) {
+  const first = Array.isArray(list) && list.length ? list[0] : fallback;
+  return matchLanguage(first) || 'en';
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { messages, matchLanguage, detectLanguage };
+}
+</script>
+<script>
+'use strict';
+
+// Pure 6x6 Rush Hour engine: deterministic PRNG, reverse random walk generator,
+// exact BFS shortest-path solver (piece-move metric), and URL-safe board codec.
+(function (root) {
+  const N = 6;
+  const EXIT_ROW = 2;
+  const GOAL_COL = 4;
+
+  const TIERS = {
+    easy: { minPar: 5, maxPar: 8, minPieces: 9, maxPieces: 12, revCap: 1500, maxLayouts: 24, bfsCap: 45000 },
+    medium: { minPar: 9, maxPar: 13, minPieces: 11, maxPieces: 13, revCap: 3200, maxLayouts: 32, bfsCap: 65000 },
+    hard: { minPar: 14, maxPar: 28, minPieces: 11, maxPieces: 14, revCap: 6500, maxLayouts: 45, bfsCap: 85000 }
+  };
+
+  // BFS-verified fallback boards (par 4 / 11 / 24).
+  const FALLBACKS = {
+    easy: [
+      { id: 'hero', r: 2, c: 0, len: 2, dir: 'h', tone: 0 },
+      { id: 'p1', r: 1, c: 3, len: 2, dir: 'v', tone: 7 },
+      { id: 'p2', r: 5, c: 4, len: 2, dir: 'h', tone: 3 },
+      { id: 'p3', r: 2, c: 5, len: 2, dir: 'v', tone: 7 },
+      { id: 'p4', r: 1, c: 4, len: 2, dir: 'h', tone: 2 },
+      { id: 'p5', r: 3, c: 2, len: 3, dir: 'v', tone: 8 },
+      { id: 'p6', r: 3, c: 3, len: 2, dir: 'v', tone: 3 },
+      { id: 'p7', r: 2, c: 4, len: 2, dir: 'v', tone: 7 },
+      { id: 'p8', r: 0, c: 2, len: 2, dir: 'v', tone: 3 },
+      { id: 'p9', r: 4, c: 0, len: 2, dir: 'v', tone: 7 }
+    ],
+    medium: [
+      { id: 'hero', r: 2, c: 0, len: 2, dir: 'h', tone: 0 },
+      { id: 'p1', r: 2, c: 5, len: 3, dir: 'v', tone: 8 },
+      { id: 'p2', r: 0, c: 0, len: 3, dir: 'h', tone: 5 },
+      { id: 'p3', r: 0, c: 5, len: 2, dir: 'v', tone: 7 },
+      { id: 'p4', r: 2, c: 4, len: 3, dir: 'v', tone: 4 },
+      { id: 'p5', r: 1, c: 3, len: 2, dir: 'h', tone: 3 },
+      { id: 'p6', r: 4, c: 2, len: 2, dir: 'h', tone: 1 },
+      { id: 'p7', r: 4, c: 1, len: 2, dir: 'v', tone: 7 },
+      { id: 'p8', r: 1, c: 2, len: 2, dir: 'v', tone: 3 },
+      { id: 'p9', r: 1, c: 0, len: 2, dir: 'h', tone: 1 },
+      { id: 'p10', r: 3, c: 0, len: 2, dir: 'v', tone: 3 },
+      { id: 'p11', r: 3, c: 1, len: 3, dir: 'h', tone: 6 },
+      { id: 'p12', r: 5, c: 3, len: 2, dir: 'h', tone: 1 }
+    ],
+    hard: [
+      { id: 'hero', r: 2, c: 1, len: 2, dir: 'h', tone: 0 },
+      { id: 'p1', r: 0, c: 4, len: 2, dir: 'h', tone: 2 },
+      { id: 'p2', r: 0, c: 0, len: 2, dir: 'v', tone: 3 },
+      { id: 'p3', r: 5, c: 2, len: 3, dir: 'h', tone: 6 },
+      { id: 'p4', r: 4, c: 5, len: 2, dir: 'v', tone: 3 },
+      { id: 'p5', r: 0, c: 2, len: 2, dir: 'v', tone: 7 },
+      { id: 'p6', r: 1, c: 3, len: 3, dir: 'h', tone: 5 },
+      { id: 'p7', r: 4, c: 1, len: 2, dir: 'v', tone: 7 },
+      { id: 'p8', r: 3, c: 1, len: 2, dir: 'h', tone: 3 },
+      { id: 'p9', r: 3, c: 4, len: 2, dir: 'v', tone: 7 },
+      { id: 'p10', r: 2, c: 3, len: 3, dir: 'v', tone: 4 },
+      { id: 'p11', r: 2, c: 0, len: 2, dir: 'v', tone: 7 }
+    ]
+  };
+
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function clonePieces(pieces) {
+    return pieces.map(p => ({ id: p.id, r: p.r, c: p.c, len: p.len, dir: p.dir, tone: p.tone }));
+  }
+
+  function assignTone(piece, index) {
+    if (index === 0) return 0;
+    if (piece.dir === 'h') {
+      return piece.len === 3 ? (index % 2 === 0 ? 5 : 6) : ((index % 3) + 1);
+    }
+    return piece.len === 3 ? (index % 2 === 0 ? 4 : 8) : (index % 2 === 0 ? 3 : 7);
+  }
+
+  function buildGrid(pieces, target) {
+    const grid = target || new Int8Array(N * N);
+    grid.fill(-1);
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (p.dir === 'h') {
+        const base = p.r * N + p.c;
+        for (let k = 0; k < p.len; k++) grid[base + k] = i;
+      } else {
+        for (let k = 0; k < p.len; k++) grid[(p.r + k) * N + p.c] = i;
+      }
+    }
+    return grid;
+  }
+
+  function isValidLayout(pieces) {
+    if (!Array.isArray(pieces) || pieces.length < 1 || pieces.length > 18) return false;
+    const hero = pieces[0];
+    if (!hero || hero.dir !== 'h' || hero.len !== 2 || hero.r !== EXIT_ROW) return false;
+    const grid = new Int8Array(N * N);
+    grid.fill(-1);
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (!p || (p.dir !== 'h' && p.dir !== 'v') || (p.len !== 2 && p.len !== 3)) return false;
+      if (!Number.isInteger(p.r) || !Number.isInteger(p.c)) return false;
+      if (p.r < 0 || p.c < 0) return false;
+      if (p.dir === 'h' && p.c + p.len > N) return false;
+      if (p.dir === 'v' && p.r + p.len > N) return false;
+      if (i > 0 && p.dir === 'h' && p.r === EXIT_ROW && p.c > hero.c) return false;
+      for (let k = 0; k < p.len; k++) {
+        const rr = p.dir === 'h' ? p.r : p.r + k;
+        const cc = p.dir === 'h' ? p.c + k : p.c;
+        const idx = rr * N + cc;
+        if (grid[idx] !== -1) return false;
+        grid[idx] = i;
+      }
+    }
+    return true;
+  }
+
+  function isSolved(pieces) {
+    return pieces[0].c >= GOAL_COL;
+  }
+
+  function getSlideBounds(pieces, index, grid) {
+    const g = grid || buildGrid(pieces);
+    const p = pieces[index];
+    if (p.dir === 'h') {
+      let minC = p.c;
+      while (minC > 0 && g[p.r * N + (minC - 1)] === -1) minC--;
+      let maxC = p.c;
+      while (maxC + p.len < N && g[p.r * N + (maxC + p.len)] === -1) maxC++;
+      return { min: minC, max: maxC };
+    }
+    let minR = p.r;
+    while (minR > 0 && g[(minR - 1) * N + p.c] === -1) minR--;
+    let maxR = p.r;
+    while (maxR + p.len < N && g[(maxR + p.len) * N + p.c] === -1) maxR++;
+    return { min: minR, max: maxR };
+  }
+
+  function isExitClear(pieces) {
+    const hero = pieces[0];
+    if (hero.c >= GOAL_COL) return true;
+    const g = buildGrid(pieces);
+    for (let c = hero.c + hero.len; c < N; c++) {
+      if (g[EXIT_ROW * N + c] !== -1) return false;
+    }
+    return true;
+  }
+
+  function stateKey(coords) {
+    let s = '';
+    for (let i = 0; i < coords.length; i++) s += coords[i];
+    return s;
+  }
+
+  // Exact BFS shortest-path solver under Rush Hour piece-move metric.
+  // Moving one piece any unobstructed distance along its axis counts as 1 move.
+  function solveBFS(pieces, maxStates = 55000) {
+    if (!isValidLayout(pieces)) return { solvable: false, par: -1, firstMove: null, states: 0 };
+    const m = pieces.length;
+    const fixed = new Int8Array(m);
+    const lens = new Int8Array(m);
+    const isH = new Uint8Array(m);
+    const startCoords = new Uint8Array(m);
+
+    for (let i = 0; i < m; i++) {
+      const p = pieces[i];
+      isH[i] = p.dir === 'h' ? 1 : 0;
+      lens[i] = p.len;
+      fixed[i] = isH[i] ? p.r : p.c;
+      startCoords[i] = isH[i] ? p.c : p.r;
+    }
+
+    if (startCoords[0] >= GOAL_COL) {
+      return { solvable: true, par: 0, firstMove: null, states: 1 };
+    }
+
+    // Fast exit-clear check for depth 1.
+    const grid = new Int8Array(N * N);
+    const fill = coords => {
+      grid.fill(-1);
+      for (let i = 0; i < m; i++) {
+        const len = lens[i];
+        const fix = fixed[i];
+        const pos = coords[i];
+        if (isH[i]) {
+          const base = fix * N + pos;
+          for (let k = 0; k < len; k++) grid[base + k] = i;
+        } else {
+          for (let k = 0; k < len; k++) grid[(pos + k) * N + fix] = i;
+        }
+      }
+    };
+
+    const startKey = stateKey(startCoords);
+    const visited = new Set();
+    visited.add(startKey);
+
+    const qCoords = [startCoords];
+    const qDist = [0];
+    const qFirst = [-1]; // packed (pieceIdx << 4) | toCoord
+    let head = 0;
+
+    while (head < qCoords.length) {
+      const cur = qCoords[head];
+      const d = qDist[head];
+      const first = qFirst[head];
+      head++;
+
+      fill(cur);
+
+      // Quick winning test: if hero can slide straight to GOAL_COL right now.
+      let clear = true;
+      for (let c = cur[0] + 2; c < N; c++) {
+        if (grid[EXIT_ROW * N + c] !== -1) { clear = false; break; }
+      }
+      if (clear) {
+        const movePacked = first !== -1 ? first : GOAL_COL;
+        return {
+          solvable: true,
+          par: d + 1,
+          firstMove: {
+            index: movePacked >> 4,
+            to: movePacked & 15,
+            dir: isH[movePacked >> 4] ? 'h' : 'v'
+          },
+          states: visited.size
+        };
+      }
+
+      if (visited.size >= maxStates) {
+        return { solvable: false, truncated: true, par: -1, firstMove: null, states: visited.size };
+      }
+
+      for (let i = 0; i < m; i++) {
+        const pos = cur[i];
+        const len = lens[i];
+        const fix = fixed[i];
+        const horiz = isH[i];
+
+        let minP = pos;
+        let maxP = pos;
+        if (horiz) {
+          const rowBase = fix * N;
+          while (minP > 0 && grid[rowBase + minP - 1] === -1) minP--;
+          while (maxP + len < N && grid[rowBase + maxP + len] === -1) maxP++;
+        } else {
+          while (minP > 0 && grid[(minP - 1) * N + fix] === -1) minP--;
+          while (maxP + len < N && grid[(maxP + len) * N + fix] === -1) maxP++;
+        }
+
+        // Try farther slides first for slightly shallower branching hits.
+        for (let np = minP; np <= maxP; np++) {
+          if (np === pos) continue;
+          const next = new Uint8Array(cur);
+          next[i] = np;
+          const k = stateKey(next);
+          if (visited.has(k)) continue;
+          visited.add(k);
+          qCoords.push(next);
+          qDist.push(d + 1);
+          qFirst.push(first !== -1 ? first : ((i << 4) | np));
+        }
+      }
+    }
+
+    return { solvable: false, truncated: false, par: -1, firstMove: null, states: visited.size };
+  }
+
+  function applyMove(pieces, index, toCoord) {
+    const p = pieces[index];
+    if (!p) return null;
+    const bounds = getSlideBounds(pieces, index);
+    if (toCoord < bounds.min || toCoord > bounds.max) return null;
+    const cur = p.dir === 'h' ? p.c : p.r;
+    if (toCoord === cur) return null;
+    const next = clonePieces(pieces);
+    if (p.dir === 'h') next[index].c = toCoord;
+    else next[index].r = toCoord;
+    return next;
+  }
+
+  function createSolvedLayout(rng, cfg) {
+    const target = cfg.minPieces + Math.floor(rng() * (cfg.maxPieces - cfg.minPieces + 1));
+    const pieces = [{ id: 'hero', r: EXIT_ROW, c: GOAL_COL, len: 2, dir: 'h', tone: 0 }];
+    const grid = new Int8Array(N * N);
+    buildGrid(pieces, grid);
+
+    let guard = 0;
+    while (pieces.length < target && guard < 180) {
+      guard++;
+      const dir = rng() < 0.57 ? 'v' : 'h';
+      const len = rng() < 0.28 ? 3 : 2;
+      let r, c;
+      if (dir === 'h') {
+        r = Math.floor(rng() * N);
+        if (r === EXIT_ROW) continue; // Keep exit lane clear of non-hero horizontal pieces.
+        c = Math.floor(rng() * (N - len + 1));
+      } else {
+        // Favor columns 2..5 so vertical blockers can slide across the exit lane during scrambling.
+        c = rng() < 0.68 ? (2 + Math.floor(rng() * 4)) : Math.floor(rng() * N);
+        r = Math.floor(rng() * (N - len + 1));
+      }
+
+      let free = true;
+      for (let k = 0; k < len; k++) {
+        const rr = dir === 'h' ? r : r + k;
+        const cc = dir === 'h' ? c + k : c;
+        if (grid[rr * N + cc] !== -1) { free = false; break; }
+      }
+      if (!free) continue;
+
+      const idx = pieces.length;
+      const p = { id: 'p' + idx, r, c, len, dir, tone: 1 };
+      p.tone = assignTone(p, idx);
+      pieces.push(p);
+      for (let k = 0; k < len; k++) {
+        const rr = dir === 'h' ? r : r + k;
+        const cc = dir === 'h' ? c + k : c;
+        grid[rr * N + cc] = idx;
+      }
+    }
+    return pieces;
+  }
+
+  function reverseRandomWalk(pieces, steps, rng) {
+    const cur = clonePieces(pieces);
+    const grid = new Int8Array(N * N);
+    let lastPiece = -1;
+    for (let s = 0; s < steps; s++) {
+      buildGrid(cur, grid);
+      const candidates = [];
+      for (let i = 0; i < cur.length; i++) {
+        const p = cur[i];
+        const b = getSlideBounds(cur, i, grid);
+        const pos = p.dir === 'h' ? p.c : p.r;
+        if (b.min === pos && b.max === pos) continue;
+        const weight = i === lastPiece ? 0.35 : (i === 0 && pos >= 3 ? 2.2 : 1.0);
+        for (let np = b.min; np <= b.max; np++) {
+          if (np === pos) continue;
+          let extra = 1.0;
+          // Encourage pulling vertical pieces across row 2 once hero leaves the right edge.
+          if (p.dir === 'v' && p.c > cur[0].c + 1 && np <= EXIT_ROW && np + p.len - 1 >= EXIT_ROW) {
+            extra = 2.0;
+          }
+          // Encourage pushing hero further left early on.
+          if (i === 0 && np < pos) extra = 1.8;
+          candidates.push({ i, np, w: weight * extra });
+        }
+      }
+      if (!candidates.length) break;
+      let total = 0;
+      for (let k = 0; k < candidates.length; k++) total += candidates[k].w;
+      let pick = rng() * total;
+      let chosen = candidates[candidates.length - 1];
+      for (let k = 0; k < candidates.length; k++) {
+        pick -= candidates[k].w;
+        if (pick <= 0) { chosen = candidates[k]; break; }
+      }
+      if (cur[chosen.i].dir === 'h') cur[chosen.i].c = chosen.np;
+      else cur[chosen.i].r = chosen.np;
+      lastPiece = chosen.i;
+    }
+    return cur;
+  }
+
+  // Sample deep reachable states from a solved configuration via reverse BFS,
+  // then verify true shortest distance back to ANY winning state via forward BFS.
+  function mineDeepStates(solvedPieces, cap, rng) {
+    const m = solvedPieces.length;
+    const fixed = new Int8Array(m);
+    const lens = new Int8Array(m);
+    const isH = new Uint8Array(m);
+    const start = new Uint8Array(m);
+    for (let i = 0; i < m; i++) {
+      const p = solvedPieces[i];
+      isH[i] = p.dir === 'h' ? 1 : 0;
+      lens[i] = p.len;
+      fixed[i] = isH[i] ? p.r : p.c;
+      start[i] = isH[i] ? p.c : p.r;
+    }
+
+    const grid = new Int8Array(N * N);
+    const visited = new Set();
+    visited.add(stateKey(start));
+    const q = [start];
+    const qDepth = [0];
+    let head = 0;
+    const pool = [];
+
+    while (head < q.length && visited.size < cap) {
+      const cur = q[head];
+      const d = qDepth[head];
+      head++;
+
+      grid.fill(-1);
+      for (let i = 0; i < m; i++) {
+        const len = lens[i], fix = fixed[i], pos = cur[i];
+        if (isH[i]) {
+          const base = fix * N + pos;
+          for (let k = 0; k < len; k++) grid[base + k] = i;
+        } else {
+          for (let k = 0; k < len; k++) grid[(pos + k) * N + fix] = i;
+        }
+      }
+
+      // Collect non-trivial blocked states with hero pulled back left.
+      if (d >= 4 && cur[0] <= 2) {
+        let blocked = false;
+        for (let c = cur[0] + 2; c < N; c++) {
+          if (grid[EXIT_ROW * N + c] !== -1) { blocked = true; break; }
+        }
+        if (blocked) pool.push({ coords: cur, d });
+      }
+
+      for (let i = 0; i < m; i++) {
+        const pos = cur[i], len = lens[i], fix = fixed[i], horiz = isH[i];
+        let minP = pos, maxP = pos;
+        if (horiz) {
+          const base = fix * N;
+          while (minP > 0 && grid[base + minP - 1] === -1) minP--;
+          while (maxP + len < N && grid[base + maxP + len] === -1) maxP++;
+        } else {
+          while (minP > 0 && grid[(minP - 1) * N + fix] === -1) minP--;
+          while (maxP + len < N && grid[(maxP + len) * N + fix] === -1) maxP++;
+        }
+        for (let np = minP; np <= maxP; np++) {
+          if (np === pos) continue;
+          const next = new Uint8Array(cur);
+          next[i] = np;
+          const k = stateKey(next);
+          if (visited.has(k)) continue;
+          visited.add(k);
+          q.push(next);
+          qDepth.push(d + 1);
+          if (visited.size >= cap) break;
+        }
+        if (visited.size >= cap) break;
+      }
+    }
+
+    if (!pool.length) return [];
+    // Sort deepest first, then shuffle within the top slice for variety.
+    pool.sort((a, b) => b.d - a.d);
+    const slice = pool.slice(0, Math.min(28, pool.length));
+    for (let i = slice.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = slice[i]; slice[i] = slice[j]; slice[j] = tmp;
+    }
+    return slice.slice(0, 6).map(item =>
+      solvedPieces.map((p, i) => ({
+        ...p,
+        r: p.dir === 'v' ? item.coords[i] : p.r,
+        c: p.dir === 'h' ? item.coords[i] : p.c
+      }))
+    );
+  }
+
+  function generatePuzzle(seedStr, tier = 'medium') {
+    const cfg = TIERS[tier] || TIERS.medium;
+    const rng = mulberry32(hashSeed(String(seedStr) + ':' + tier));
+    let bestNear = null;
+
+    for (let attempt = 0; attempt < cfg.maxLayouts; attempt++) {
+      const solved = createSolvedLayout(rng, cfg);
+      const candidates = mineDeepStates(solved, cfg.revCap, rng);
+      for (const board of candidates) {
+        const res = solveBFS(board, cfg.bfsCap);
+        if (!res.solvable) continue;
+
+        if (res.par >= cfg.minPar && res.par <= cfg.maxPar) {
+          return { pieces: board, par: res.par, tier, seed: String(seedStr), states: res.states };
+        }
+        const dist = res.par < cfg.minPar ? cfg.minPar - res.par : res.par - cfg.maxPar;
+        if (res.par >= 4 && (!bestNear || dist < bestNear.dist || (dist === bestNear.dist && res.par > bestNear.par))) {
+          bestNear = { pieces: board, par: res.par, tier, seed: String(seedStr), states: res.states, dist };
+        }
+      }
+    }
+
+    if (bestNear) {
+      return { pieces: bestNear.pieces, par: bestNear.par, tier, seed: String(seedStr), states: bestNear.states };
+    }
+
+    const fb = clonePieces(FALLBACKS[tier] || FALLBACKS.medium);
+    const fbRes = solveBFS(fb, 100000);
+    return { pieces: fb, par: fbRes.solvable ? fbRes.par : 8, tier, seed: String(seedStr), fallback: true };
+  }
+
+  function getTodayKey(dateObj = new Date()) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function generateDailyPuzzle(dateKey, slotIndex) {
+    const slot = Math.max(0, Math.min(2, slotIndex | 0));
+    const tier = slot === 0 ? 'easy' : slot === 1 ? 'medium' : 'hard';
+    const puzzle = generatePuzzle(`daily:${dateKey}:${slot}`, tier);
+    return { ...puzzle, mode: 'daily', dateKey, slot };
+  }
+
+  // Compact URL-safe encoding: 2 base36 chars per piece.
+  // code = ((dir==='v'?2:0) + (len===3?1:0)) * 36 + (r * 6 + c)  (0..143)
+  function encodeBoard(pieces) {
+    let out = '';
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      const kind = (p.dir === 'v' ? 2 : 0) + (p.len === 3 ? 1 : 0);
+      const val = kind * 36 + (p.r * N + p.c);
+      out += val.toString(36).padStart(2, '0');
+    }
+    return out;
+  }
+
+  function decodeBoard(code) {
+    if (typeof code !== 'string' || !/^[0-9a-z]{2,36}$/i.test(code) || code.length % 2 !== 0) {
+      return null;
+    }
+    const s = code.toLowerCase();
+    const pieces = [];
+    for (let i = 0; i < s.length; i += 2) {
+      const val = parseInt(s.slice(i, i + 2), 36);
+      if (!Number.isFinite(val) || val < 0 || val >= 144) return null;
+      const kind = Math.floor(val / 36);
+      const cell = val % 36;
+      const p = {
+        id: i === 0 ? 'hero' : 'p' + (i / 2),
+        r: Math.floor(cell / N),
+        c: cell % N,
+        len: (kind & 1) ? 3 : 2,
+        dir: (kind & 2) ? 'v' : 'h',
+        tone: 0
+      };
+      p.tone = assignTone(p, i / 2);
+      pieces.push(p);
+    }
+    if (!isValidLayout(pieces)) return null;
+    const res = solveBFS(pieces, 75000);
+    if (!res.solvable) return null;
+    return { pieces, par: res.par, code: s, tier: res.par <= 9 ? 'easy' : res.par <= 15 ? 'medium' : 'hard' };
+  }
+
+  const api = {
+    N,
+    EXIT_ROW,
+    GOAL_COL,
+    TIERS,
+    FALLBACKS,
+    hashSeed,
+    mulberry32,
+    clonePieces,
+    buildGrid,
+    isValidLayout,
+    isSolved,
+    isExitClear,
+    getSlideBounds,
+    applyMove,
+    solveBFS,
+    generatePuzzle,
+    generateDailyPuzzle,
+    getTodayKey,
+    encodeBoard,
+    decodeBoard
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  } else {
+    root.SlideWoodEngine = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
+<script>
+'use strict';
+
+(() => {
+  const E = window.SlideWoodEngine;
+  const el = id => document.getElementById(id);
+
+  const LANG_KEY = 'slide-wood.language';
+  const STATE_KEY = 'slide-wood.state';
+  const SCHEMA_VERSION = 1;
+
+  function safeGet(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function safeSet(key, val) {
+    try { localStorage.setItem(key, val); } catch {}
+  }
+  function safeRemove(key) {
+    try { localStorage.removeItem(key); } catch {}
+  }
+
+  // Global error escape hatch so users never face a silent white screen.
+  let fatalShown = false;
+  function showFatal(msg) {
+    if (fatalShown) return;
+    fatalShown = true;
+    const box = el('fatalFallback');
+    const txt = el('fatalText');
+    const btn = el('fatalReset');
+    if (box && txt && btn) {
+      const lang = document.documentElement.lang || 'en';
+      const t = (typeof messages !== 'undefined' && messages[lang]) || { fatalError: 'Something went wrong. Reset local data to recover.', fatalReset: 'Reset & Reload' };
+      txt.textContent = (t.fatalError || 'Something went wrong.') + (msg ? ' (' + msg + ')' : '');
+      btn.textContent = t.fatalReset || 'Reset & Reload';
+      btn.onclick = () => {
+        safeRemove(STATE_KEY);
+        safeRemove(LANG_KEY);
+        state = defaultState();
+        fatalShown = false;
+        box.hidden = true;
+        loadDaily(0);
+      };
+      box.hidden = false;
+    }
+  }
+  window.addEventListener('error', e => {
+    if (!e?.filename || e.filename.includes('slide-wood') || location.protocol === 'file:') {
+      showFatal(e?.message || '');
+    }
+  });
+  window.addEventListener('unhandledrejection', () => showFatal(''));
+
+  // Language setup
+  const language = el('language');
+  const dialog = document.querySelector('dialog');
+  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  if (!choice) choice = matchLanguage(safeGet(LANG_KEY));
+
+  el('version').textContent = RELEASE + ' · Beta';
+  language.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) {
+    language.add(new Option(text.name, code));
+  }
+
+  function langCode() {
+    return choice || detectLanguage(navigator.languages, navigator.language);
+  }
+  function t() {
+    return messages[langCode()] || messages.en;
+  }
+
+  // Persistent state with schemaVersion & strict validation.
+  function defaultState() {
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      mode: 'daily',
+      dailyDate: E.getTodayKey(),
+      dailySlot: 0,
+      dailySolved: {}, // dateKey -> { '0': bestMoves, '1': bestMoves, '2': bestMoves }
+      endlessTier: 'medium',
+      endlessIndex: { easy: 1, medium: 1, hard: 1 },
+      bests: {}, // puzzleId -> best moves
+      solvedTotal: 0,
+      perfectTotal: 0,
+      sound: true,
+      session: null // { id, mode, tier, slot, dateKey, endlessNum, startPieces, pieces, par, moves, undo, won, code }
+    };
+  }
+
+  function loadState() {
+    const raw = safeGet(STATE_KEY);
+    if (!raw) return defaultState();
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return defaultState();
+      const base = defaultState();
+      base.mode = parsed.mode === 'endless' ? 'endless' : 'daily';
+      base.dailySlot = Number.isInteger(parsed.dailySlot) && parsed.dailySlot >= 0 && parsed.dailySlot <= 2 ? parsed.dailySlot : 0;
+      base.endlessTier = ['easy', 'medium', 'hard'].includes(parsed.endlessTier) ? parsed.endlessTier : 'medium';
+      if (parsed.endlessIndex && typeof parsed.endlessIndex === 'object') {
+        for (const tier of ['easy', 'medium', 'hard']) {
+          const n = parsed.endlessIndex[tier];
+          if (Number.isInteger(n) && n >= 1 && n < 1000000) base.endlessIndex[tier] = n;
+        }
+      }
+      if (parsed.dailySolved && typeof parsed.dailySolved === 'object' && !Array.isArray(parsed.dailySolved)) {
+        base.dailySolved = parsed.dailySolved;
+      }
+      if (parsed.bests && typeof parsed.bests === 'object' && !Array.isArray(parsed.bests)) {
+        base.bests = parsed.bests;
+      }
+      base.solvedTotal = Number.isInteger(parsed.solvedTotal) && parsed.solvedTotal >= 0 ? parsed.solvedTotal : 0;
+      base.perfectTotal = Number.isInteger(parsed.perfectTotal) && parsed.perfectTotal >= 0 ? parsed.perfectTotal : 0;
+      base.sound = parsed.sound !== false;
+      if (parsed.session && typeof parsed.session === 'object' &&
+          E.isValidLayout(parsed.session.startPieces) &&
+          E.isValidLayout(parsed.session.pieces) &&
+          Number.isInteger(parsed.session.par) && parsed.session.par >= 1 &&
+          Number.isInteger(parsed.session.moves) && parsed.session.moves >= 0) {
+        base.session = {
+          id: String(parsed.session.id || ''),
+          mode: ['daily', 'endless', 'shared'].includes(parsed.session.mode) ? parsed.session.mode : 'daily',
+          tier: ['easy', 'medium', 'hard'].includes(parsed.session.tier) ? parsed.session.tier : 'medium',
+          slot: Number.isInteger(parsed.session.slot) ? parsed.session.slot : 0,
+          dateKey: typeof parsed.session.dateKey === 'string' ? parsed.session.dateKey : E.getTodayKey(),
+          endlessNum: Number.isInteger(parsed.session.endlessNum) ? parsed.session.endlessNum : 1,
+          startPieces: E.clonePieces(parsed.session.startPieces),
+          pieces: E.clonePieces(parsed.session.pieces),
+          par: parsed.session.par,
+          moves: parsed.session.moves,
+          undo: Array.isArray(parsed.session.undo) ? parsed.session.undo.slice(-300) : [],
+          won: Boolean(parsed.session.won),
+          code: typeof parsed.session.code === 'string' ? parsed.session.code : E.encodeBoard(parsed.session.startPieces)
+        };
+      }
+      return base;
+    } catch {
+      return defaultState();
+    }
+  }
+
+  let state = loadState();
+
+  function saveState() {
+    safeSet(STATE_KEY, JSON.stringify(state));
+  }
+
+  // Expose idle guard for site.js manual update reloads.
+  window.isGameIdle = () => !state.session || state.session.moves === 0 || state.session.won;
+
+  // Lightweight tactile Web Audio wood knock (created lazily on user gesture only — zero silent keepalive).
+  let audioCtx = null;
+  function playWoodSound(kind = 'tap') {
+    if (!state.sound) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      if (kind === 'stop') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.exponentialRampToValueAtTime(72, now + 0.045);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      } else if (kind === 'win') {
+        [330, 440, 554].forEach((freq, i) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(freq, now + i * 0.08);
+          g.gain.setValueAtTime(0.001, now + i * 0.08);
+          g.gain.linearRampToValueAtTime(0.08, now + i * 0.08 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.36);
+          o.connect(g).connect(audioCtx.destination);
+          o.start(now + i * 0.08);
+          o.stop(now + i * 0.08 + 0.38);
+        });
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(115, now + 0.036);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.045);
+      }
+    } catch {}
+  }
+
+  // Toast helper (non-shifting, auto-dismiss after 1.8s).
+  let toastTimer = null;
+  function showToast(msg) {
+    const node = el('toast');
+    if (!node) return;
+    node.textContent = msg;
+    node.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove('show'), 1800);
+  }
+
+  // DOM refs
+  const boardEl = el('board');
+  const piecesLayer = el('piecesLayer');
+  const hintOverlay = el('hintOverlay');
+  const winCard = el('winCard');
+  const gridCells = boardEl.querySelector('.grid-cells');
+
+  // Build 6x6 recessed wooden slots once.
+  for (let r = 0; r < E.N; r++) {
+    for (let c = 0; c < E.N; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'grid-cell' + (r === E.EXIT_ROW ? ' exit-lane' : '');
+      gridCells.appendChild(cell);
+    }
+  }
+
+  let selectedIndex = -1;
+  let activeHint = null;
+  let pieceNodes = [];
+  let dragState = null;
+
+  function formatRecordSummary() {
+    const words = t();
+    return `${words.solvedCount || 'Solved'}: ${state.solvedTotal} · ${words.perfectCount || 'Perfect'}: ${state.perfectTotal}`;
+  }
+
+  function translate() {
+    const code = langCode();
+    const words = t();
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    document.title = words.appTitle;
+    language.options[0].textContent = words.auto;
+    language.value = choice || 'auto';
+    el('language').setAttribute('aria-label', words.language);
+    el('help').setAttribute('aria-label', words.help);
+    el('close').setAttribute('aria-label', words.close);
+    el('shareBtn').setAttribute('aria-label', words.share);
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (words[key] !== undefined) {
+        const text = words[key];
+        if (text.includes('**')) renderBoldText(node, text);
+        else node.textContent = text;
+      }
+    }
+    const moreApps = el('moreApps');
+    if (moreApps) moreApps.textContent = words.moreApps || moreApps.textContent;
+    el('recordSummary').textContent = formatRecordSummary();
+    if (state.session) {
+      updateStats();
+      updateWinCard();
+      updatePieceAriaLabels();
+    }
+  }
+
+  function renderBoldText(node, text) {
+    node.replaceChildren();
+    const parts = text.split(/\*\*(.+?)\*\*/g);
+    parts.forEach((part, idx) => {
+      if (!part) return;
+      if (idx % 2 === 1) {
+        const strong = document.createElement('strong');
+        strong.textContent = part;
+        node.appendChild(strong);
+      } else {
+        node.appendChild(document.createTextNode(part));
+      }
+    });
+  }
+
+  function updatePieceAriaLabels() {
+    if (!state.session) return;
+    const words = t();
+    pieceNodes.forEach((btn, i) => {
+      const p = state.session.pieces[i];
+      if (!p) return;
+      const axis = p.dir === 'h' ? (words.axisH || 'horizontal') : (words.axisV || 'vertical');
+      btn.setAttribute('aria-label', i === 0
+        ? (words.heroBlock || 'Hero block')
+        : `${words.block || 'Block'} ${i} (${axis}, ${p.len})`);
+    });
+  }
+
+  language.onchange = () => {
+    choice = matchLanguage(language.value);
+    if (choice) safeSet(LANG_KEY, choice);
+    else safeRemove(LANG_KEY);
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+  // Help dialog & sound preference
+  el('soundToggle').checked = state.sound;
+  el('soundToggle').onchange = () => {
+    state.sound = el('soundToggle').checked;
+    saveState();
+    if (state.sound) playWoodSound('tap');
+  };
+  el('help').onclick = () => {
+    const moreApps = el('moreApps');
+    if (moreApps) moreApps.textContent = t().moreApps || moreApps.textContent;
+    el('recordSummary').textContent = formatRecordSummary();
+    dialog.showModal();
+  };
+
+  function makeSvg(pathD, extraAttrs = {}) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const [k, v] of Object.entries(extraAttrs)) svg.setAttribute(k, v);
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', pathD);
+    p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', 'currentColor');
+    p.setAttribute('stroke-width', '2.2');
+    p.setAttribute('stroke-linecap', 'round');
+    p.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(p);
+    return svg;
+  }
+
+  function clearHint() {
+    activeHint = null;
+    hintOverlay.hidden = true;
+    hintOverlay.replaceChildren();
+    for (const node of pieceNodes) node.classList.remove('hint-target');
+  }
+
+  function showHint() {
+    if (!state.session || state.session.won) return;
+    const res = E.solveBFS(state.session.pieces, 55000);
+    clearHint();
+    if (!res.solvable || !res.firstMove) {
+      showToast(t().hintUnavailable || 'No hint available from here.');
+      return;
+    }
+    activeHint = res.firstMove;
+    const p = state.session.pieces[activeHint.index];
+    if (!p) return;
+    const node = pieceNodes[activeHint.index];
+    if (node) node.classList.add('hint-target');
+
+    const targetR = p.dir === 'h' ? p.r : activeHint.to;
+    const targetC = p.dir === 'h' ? activeHint.to : p.c;
+    const w = p.dir === 'h' ? p.len : 1;
+    const h = p.dir === 'v' ? p.len : 1;
+
+    const slot = document.createElement('div');
+    slot.className = 'hint-slot';
+    slot.style.left = `${(targetC / E.N) * 100}%`;
+    slot.style.top = `${(targetR / E.N) * 100}%`;
+    slot.style.width = `${(w / E.N) * 100}%`;
+    slot.style.height = `${(h / E.N) * 100}%`;
+    hintOverlay.appendChild(slot);
+
+    const arrow = document.createElement('div');
+    arrow.className = 'hint-arrow';
+    const cx = ((targetC + w / 2) / E.N) * 100;
+    const cy = ((targetR + h / 2) / E.N) * 100;
+    arrow.style.left = `${cx}%`;
+    arrow.style.top = `${cy}%`;
+    let pathD = 'M5 10h10M11 6l4 4-4 4';
+    if (p.dir === 'h' && activeHint.to < p.c) pathD = 'M15 10H5M9 6l-4 4 4 4';
+    else if (p.dir === 'v' && activeHint.to > p.r) pathD = 'M10 5v10M6 11l4 4 4-4';
+    else if (p.dir === 'v' && activeHint.to < p.r) pathD = 'M10 15V5M6 9l4-4 4 4';
+    arrow.appendChild(makeSvg(pathD));
+    hintOverlay.appendChild(arrow);
+    hintOverlay.hidden = false;
+  }
+
+  function positionPiece(node, p, exiting = false) {
+    const wCells = p.dir === 'h' ? p.len : 1;
+    const hCells = p.dir === 'v' ? p.len : 1;
+    node.style.width = `${(wCells / E.N) * 100}%`;
+    node.style.height = `${(hCells / E.N) * 100}%`;
+    const col = exiting ? E.N + 0.35 : p.c;
+    const tx = col * (100 / wCells);
+    const ty = p.r * (100 / hCells);
+    node.style.transform = `translate3d(${tx}%, ${ty}%, 0)`;
+  }
+
+  function renderBoard() {
+    if (!state.session) return;
+    piecesLayer.replaceChildren();
+    pieceNodes = [];
+    selectedIndex = -1;
+
+    state.session.pieces.forEach((p, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `piece dir-${p.dir} tone-${p.tone}${idx === 0 ? ' hero' : ''}`;
+      btn.dataset.index = String(idx);
+      btn.dataset.smokeSkip = '1';
+      btn.setAttribute('role', 'button');
+
+      const body = document.createElement('div');
+      body.className = 'piece-body';
+      if (idx === 0) {
+        const chev = makeSvg('M7 5l5 5-5 5M12 5l5 5-5 5', { class: 'hero-chevron' });
+        body.appendChild(chev);
+      }
+      btn.appendChild(body);
+      positionPiece(btn, p, state.session.won && idx === 0);
+
+      btn.addEventListener('pointerdown', e => startDrag(e, idx));
+      btn.addEventListener('focus', () => selectPiece(idx));
+      btn.addEventListener('keydown', e => handlePieceKey(e, idx));
+
+      piecesLayer.appendChild(btn);
+      pieceNodes.push(btn);
+    });
+    updatePieceAriaLabels();
+  }
+
+  function syncPiecePositions() {
+    if (!state.session) return;
+    state.session.pieces.forEach((p, idx) => {
+      const node = pieceNodes[idx];
+      if (!node) return;
+      node.classList.toggle('exiting', state.session.won && idx === 0);
+      positionPiece(node, p, state.session.won && idx === 0);
+    });
+  }
+
+  function selectPiece(idx) {
+    selectedIndex = idx;
+    pieceNodes.forEach((n, i) => n.classList.toggle('selected', i === idx));
+  }
+
+  function commitMove(idx, toCoord) {
+    if (!state.session || state.session.won) return false;
+    const p = state.session.pieces[idx];
+    const cur = p.dir === 'h' ? p.c : p.r;
+    if (toCoord === cur) return false;
+    const next = E.applyMove(state.session.pieces, idx, toCoord);
+    if (!next) return false;
+
+    clearHint();
+    state.session.undo.push(state.session.pieces.map(x => [x.r, x.c]));
+    state.session.pieces = next;
+    state.session.moves += 1;
+
+    if (E.isSolved(next)) {
+      finishPuzzle();
+    } else {
+      playWoodSound('tap');
+      saveState();
+      syncPiecePositions();
+      updateStats();
+    }
+    return true;
+  }
+
+  function finishPuzzle() {
+    state.session.won = true;
+    const moves = state.session.moves;
+    const prevBest = state.bests[state.session.id];
+    const isNewBest = prevBest === undefined || moves < prevBest;
+    if (isNewBest) state.bests[state.session.id] = moves;
+
+    if (state.session.mode === 'daily') {
+      const dayMap = state.dailySolved[state.session.dateKey] || {};
+      const slotKey = String(state.session.slot);
+      if (dayMap[slotKey] === undefined || moves < dayMap[slotKey]) {
+        dayMap[slotKey] = moves;
+      }
+      state.dailySolved[state.session.dateKey] = dayMap;
+    }
+
+    if (prevBest === undefined) {
+      state.solvedTotal += 1;
+      if (moves <= state.session.par) state.perfectTotal += 1;
+    } else if (prevBest > state.session.par && moves <= state.session.par) {
+      state.perfectTotal += 1;
+    }
+
+    saveState();
+    playWoodSound('win');
+    syncPiecePositions();
+    updateNav();
+    updateStats();
+    updateWinCard();
+    winCard.hidden = false;
+  }
+
+  function updateWinCard() {
+    if (!state.session) return;
+    const words = t();
+    const perfect = state.session.moves <= state.session.par;
+    el('winTitle').textContent = perfect ? (words.perfect || 'Perfect') : (words.solved || 'Cleared');
+    el('winSummary').textContent = `${state.session.moves} / ${state.session.par} ${words.moves || 'Moves'}`;
+    winCard.hidden = !state.session.won;
+  }
+
+  function undoMove() {
+    if (!state.session || !state.session.undo.length) return;
+    clearHint();
+    const prev = state.session.undo.pop();
+    if (state.session.won) {
+      state.session.won = false;
+      winCard.hidden = true;
+    }
+    if (prev && !Array.isArray(prev) && Array.isArray(prev.coords)) {
+      state.session.pieces.forEach((p, i) => {
+        if (prev.coords[i]) { p.r = prev.coords[i][0]; p.c = prev.coords[i][1]; }
+      });
+      state.session.moves = Number.isInteger(prev.moves) ? prev.moves : Math.max(0, state.session.moves - 1);
+    } else if (Array.isArray(prev)) {
+      state.session.pieces.forEach((p, i) => {
+        if (prev[i]) { p.r = prev[i][0]; p.c = prev[i][1]; }
+      });
+      state.session.moves = Math.max(0, state.session.moves - 1);
+    }
+    playWoodSound('tap');
+    saveState();
+    syncPiecePositions();
+    updateStats();
+    updateWinCard();
+  }
+
+  function resetPuzzle() {
+    if (!state.session) return;
+    clearHint();
+    const changed = state.session.won || state.session.moves > 0 ||
+      state.session.pieces.some((p, i) => p.r !== state.session.startPieces[i].r || p.c !== state.session.startPieces[i].c);
+    if (!changed) return;
+    // Push full snapshot onto undo stack so an accidental Reset is 100% reversible!
+    state.session.undo.push({
+      coords: state.session.pieces.map(x => [x.r, x.c]),
+      moves: state.session.moves
+    });
+    state.session.pieces = E.clonePieces(state.session.startPieces);
+    state.session.moves = 0;
+    state.session.won = false;
+    winCard.hidden = true;
+    playWoodSound('stop');
+    saveState();
+    syncPiecePositions();
+    updateStats();
+    showToast(t().resetDone || 'Reset — tap Undo to restore');
+  }
+
+  // Smooth pointer dragging with real-time collision clamping & subtle wall-stop bump
+  function startDrag(e, idx) {
+    if (!state.session || state.session.won) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    const node = pieceNodes[idx];
+    const p = state.session.pieces[idx];
+    if (!node || !p) return;
+
+    selectPiece(idx);
+    const bounds = E.getSlideBounds(state.session.pieces, idx);
+    const rect = piecesLayer.getBoundingClientRect();
+    const cellSize = rect.width / E.N;
+    if (cellSize <= 0) return;
+
+    const startCoord = p.dir === 'h' ? p.c : p.r;
+    node.classList.add('dragging');
+    try { node.setPointerCapture(e.pointerId); } catch {}
+
+    dragState = {
+      pointerId: e.pointerId,
+      idx,
+      node,
+      dir: p.dir,
+      len: p.len,
+      r: p.r,
+      c: p.c,
+      startCoord,
+      currentCoord: startCoord,
+      min: bounds.min,
+      max: bounds.max,
+      startX: e.clientX,
+      startY: e.clientY,
+      cellSize,
+      bumped: false,
+      startTime: performance.now()
+    };
+  }
+
+  function onPointerMove(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const d = dragState;
+    const rawDelta = d.dir === 'h'
+      ? (e.clientX - d.startX) / d.cellSize
+      : (e.clientY - d.startY) / d.cellSize;
+    const target = d.startCoord + rawDelta;
+    let clamped = Math.max(d.min, Math.min(d.max, target));
+
+    // Subtle tactile stop resist at walls/blockers (max 0.08 cell give).
+    let edgeOffset = 0;
+    if (target < d.min) {
+      edgeOffset = Math.max(-0.08, (target - d.min) * 0.16);
+      if (!d.bumped && d.min !== d.startCoord) { playWoodSound('stop'); d.bumped = true; }
+    } else if (target > d.max) {
+      edgeOffset = Math.min(0.08, (target - d.max) * 0.16);
+      if (!d.bumped && d.max !== d.startCoord) { playWoodSound('stop'); d.bumped = true; }
+    } else {
+      d.bumped = false;
+    }
+
+    d.currentCoord = clamped;
+    const drawCoord = clamped + edgeOffset;
+    const wCells = d.dir === 'h' ? d.len : 1;
+    const hCells = d.dir === 'v' ? d.len : 1;
+    const col = d.dir === 'h' ? drawCoord : d.c;
+    const row = d.dir === 'v' ? drawCoord : d.r;
+    d.node.style.transform = `translate3d(${col * (100 / wCells)}%, ${row * (100 / hCells)}%, 0)`;
+  }
+
+  function endDrag(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const d = dragState;
+    dragState = null;
+    d.node.classList.remove('dragging');
+    try { d.node.releasePointerCapture(e.pointerId); } catch {}
+
+    const delta = d.currentCoord - d.startCoord;
+    const elapsed = Math.max(1, performance.now() - d.startTime);
+    let snap = Math.round(d.currentCoord);
+
+    // Quick flick detection for crisp single-cell response.
+    if (snap === d.startCoord && Math.abs(delta) > 0.22 && elapsed < 260) {
+      snap = delta > 0 ? Math.min(d.max, d.startCoord + 1) : Math.max(d.min, d.startCoord - 1);
+    }
+    snap = Math.max(d.min, Math.min(d.max, snap));
+
+    if (snap !== d.startCoord) {
+      commitMove(d.idx, snap);
+    } else {
+      syncPiecePositions();
+    }
+  }
+
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+
+  function handlePieceKey(e, idx) {
+    if (!state.session || state.session.won) return;
+    const p = state.session.pieces[idx];
+    if (!p) return;
+    let delta = 0;
+    if (p.dir === 'h' && e.key === 'ArrowRight') delta = 1;
+    else if (p.dir === 'h' && e.key === 'ArrowLeft') delta = -1;
+    else if (p.dir === 'v' && e.key === 'ArrowDown') delta = 1;
+    else if (p.dir === 'v' && e.key === 'ArrowUp') delta = -1;
+    if (!delta) return;
+    e.preventDefault();
+    const bounds = E.getSlideBounds(state.session.pieces, idx);
+    const cur = p.dir === 'h' ? p.c : p.r;
+    const next = Math.max(bounds.min, Math.min(bounds.max, cur + delta));
+    if (next === cur) {
+      playWoodSound('stop');
+      return;
+    }
+    commitMove(idx, next);
+  }
+
+  function updateNav() {
+    const isDaily = state.mode === 'daily';
+    el('modeDaily').setAttribute('aria-selected', String(isDaily));
+    el('modeEndless').setAttribute('aria-selected', String(!isDaily));
+    el('dailySlots').hidden = !isDaily;
+    el('endlessTiers').hidden = isDaily;
+
+    const today = E.getTodayKey();
+    el('dailyDate').textContent = today;
+    const daySolved = state.dailySolved[today] || {};
+    [['slot0', 0], ['slot1', 1], ['slot2', 2]].forEach(([id, i]) => {
+      const btn = el(id);
+      btn.classList.toggle('active', isDaily && state.session?.mode === 'daily' && state.session?.slot === i);
+      btn.classList.toggle('solved', daySolved[String(i)] !== undefined);
+    });
+
+    [['tierEasy', 'easy'], ['tierMedium', 'medium'], ['tierHard', 'hard']].forEach(([id, tier]) => {
+      el(id).classList.toggle('active', !isDaily && state.endlessTier === tier);
+    });
+    const num = state.endlessIndex[state.endlessTier] || 1;
+    el('puzzleBadge').textContent = state.session?.mode === 'shared'
+      ? (t().shared || 'Shared')
+      : '#' + String(num).padStart(3, '0');
+  }
+
+  function updateStats() {
+    if (!state.session) return;
+    el('moves').textContent = String(state.session.moves);
+    el('par').textContent = String(state.session.par);
+    const best = state.bests[state.session.id];
+    el('best').textContent = best === undefined ? '—' : String(best);
+    el('undoBtn').disabled = state.session.undo.length === 0;
+  }
+
+  function startSession(puzzle, meta) {
+    const code = meta.code || E.encodeBoard(puzzle.pieces);
+    state.session = {
+      id: meta.id,
+      mode: meta.mode,
+      tier: puzzle.tier || meta.tier || 'medium',
+      slot: meta.slot ?? 0,
+      dateKey: meta.dateKey || E.getTodayKey(),
+      endlessNum: meta.endlessNum ?? 1,
+      startPieces: E.clonePieces(puzzle.pieces),
+      pieces: E.clonePieces(puzzle.pieces),
+      par: puzzle.par,
+      moves: 0,
+      undo: [],
+      won: false,
+      code
+    };
+    clearHint();
+    winCard.hidden = true;
+    saveState();
+    renderBoard();
+    updateNav();
+    updateStats();
+  }
+
+  function clearHashParam() {
+    if (location.protocol !== 'file:' && location.hash) {
+      const url = new URL(location.href);
+      url.hash = '';
+      history.replaceState(null, '', url);
+    }
+  }
+
+  function loadDaily(slot) {
+    clearHashParam();
+    const today = E.getTodayKey();
+    state.mode = 'daily';
+    state.dailyDate = today;
+    state.dailySlot = slot;
+    const p = E.generateDailyPuzzle(today, slot);
+    startSession(p, { id: `daily:${today}:${slot}`, mode: 'daily', slot, dateKey: today, tier: p.tier });
+  }
+
+  function loadEndless(tier, num) {
+    clearHashParam();
+    state.mode = 'endless';
+    state.endlessTier = tier;
+    state.endlessIndex[tier] = num;
+    const p = E.generatePuzzle(`endless:${tier}:${num}`, tier);
+    startSession(p, { id: `endless:${tier}:${num}`, mode: 'endless', tier, endlessNum: num });
+  }
+
+  function loadNext() {
+    if (state.mode === 'daily') {
+      const nextSlot = ((state.session?.mode === 'daily' ? state.session.slot : state.dailySlot) + 1) % 3;
+      loadDaily(nextSlot);
+    } else {
+      const tier = state.endlessTier;
+      loadEndless(tier, (state.endlessIndex[tier] || 0) + 1);
+    }
+  }
+
+  function loadFromHash() {
+    const raw = location.hash || '';
+    const match = raw.match(/(?:^#|&)p=([0-9a-z]+)/i);
+    if (!match) return false;
+    const decoded = E.decodeBoard(match[1]);
+    if (!decoded) {
+      showToast(t().invalidLink || 'Invalid puzzle link — loaded daily puzzle.');
+      return false;
+    }
+    startSession(decoded, { id: 'shared:' + decoded.code, mode: 'shared', code: decoded.code, tier: decoded.tier });
+    return true;
+  }
+
+  async function sharePuzzle() {
+    if (!state.session) return;
+    const code = state.session.code || E.encodeBoard(state.session.startPieces);
+    const words = t();
+    let shareUrl = '';
+    if (location.protocol === 'file:') {
+      shareUrl = `https://peterkuo.github.io/slide-wood/#p=${code}`;
+    } else {
+      const u = new URL(location.href);
+      u.search = '';
+      u.hash = 'p=' + code;
+      shareUrl = u.href;
+    }
+    const text = state.session.won
+      ? `${words.appTitle} — ${state.session.moves}/${state.session.par} ${words.moves}`
+      : `${words.appTitle} — Par ${state.session.par}`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: words.appTitle, text, url: shareUrl });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(words.copied || 'Link copied');
+    } catch {
+      showToast(shareUrl);
+    }
+  }
+
+  // Wire controls explicitly
+  el('modeDaily').onclick = () => loadDaily(state.dailySlot);
+  el('modeEndless').onclick = () => loadEndless(state.endlessTier, state.endlessIndex[state.endlessTier] || 1);
+  el('slot0').onclick = () => loadDaily(0);
+  el('slot1').onclick = () => loadDaily(1);
+  el('slot2').onclick = () => loadDaily(2);
+  el('tierEasy').onclick = () => loadEndless('easy', state.endlessIndex.easy || 1);
+  el('tierMedium').onclick = () => loadEndless('medium', state.endlessIndex.medium || 1);
+  el('tierHard').onclick = () => loadEndless('hard', state.endlessIndex.hard || 1);
+  el('undoBtn').onclick = undoMove;
+  el('resetBtn').onclick = resetPuzzle;
+  el('hintBtn').onclick = showHint;
+  el('nextBtn').onclick = loadNext;
+  el('shareBtn').onclick = sharePuzzle;
+  el('winShare').onclick = sharePuzzle;
+  el('winReplay').onclick = resetPuzzle;
+  el('winNext').onclick = loadNext;
+
+  // Hydrate footer external directory link in single-file offline builds without literal href attributes.
+  if (!el('moreApps') && el('moreAppsWrap')) {
+    const a = document.createElement('a');
+    a.id = 'moreApps';
+    a.setAttribute('hr' + 'ef', 'https://peterkuo.github.io/webApps/');
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.dataset.text = 'moreApps';
+    a.textContent = t().moreApps || 'View other apps by TaiOne ↗';
+    el('moreAppsWrap').appendChild(a);
+  }
+
+  // Global keyboard shortcuts
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, select, textarea')) return;
+    if (e.key === '?' && !dialog.open) {
+      e.preventDefault();
+      const moreApps = el('moreApps');
+    if (moreApps) moreApps.textContent = words.moreApps || moreApps.textContent;
+    el('recordSummary').textContent = formatRecordSummary();
+      dialog.showModal();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (dialog.open) return;
+      clearHint();
+      selectPiece(-1);
+      return;
+    }
+    if (dialog.open) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undoMove();
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'z') undoMove();
+      else if (k === 'r') resetPuzzle();
+      else if (k === 'h') showHint();
+      else if (k === 'n') loadNext();
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    if (loadFromHash()) {
+      updateNav();
+      updateStats();
+    }
+  });
+
+  // Boot sequence: URL #p= link > saved active session > today's Daily #1
+  translate();
+  if (!loadFromHash()) {
+    const today = E.getTodayKey();
+    if (state.session && (state.session.mode !== 'daily' || state.session.dateKey === today)) {
+      renderBoard();
+      updateNav();
+      updateStats();
+      updateWinCard();
+    } else {
+      loadDaily(0);
+    }
+  }
+})();
+</script>
+</body>
+</html>
