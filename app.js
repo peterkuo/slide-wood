@@ -79,6 +79,7 @@
       endlessTier: 'medium',
       endlessIndex: { easy: 1, medium: 1, hard: 1 },
       bests: {}, // puzzleId -> best moves
+      drafts: {}, // puzzleId -> { pieces, moves, undo, won }
       solvedTotal: 0,
       perfectTotal: 0,
       sound: true,
@@ -107,6 +108,19 @@
       }
       if (parsed.bests && typeof parsed.bests === 'object' && !Array.isArray(parsed.bests)) {
         base.bests = parsed.bests;
+      }
+      if (parsed.drafts && typeof parsed.drafts === 'object' && !Array.isArray(parsed.drafts)) {
+        for (const [k, d] of Object.entries(parsed.drafts).slice(-12)) {
+          if (d && typeof d === 'object' && E.isValidLayout(d.pieces) &&
+              Number.isInteger(d.moves) && d.moves >= 0) {
+            base.drafts[k] = {
+              pieces: E.clonePieces(d.pieces),
+              moves: d.moves,
+              undo: Array.isArray(d.undo) ? d.undo.slice(-300) : [],
+              won: Boolean(d.won)
+            };
+          }
+        }
       }
       base.solvedTotal = Number.isInteger(parsed.solvedTotal) && parsed.solvedTotal >= 0 ? parsed.solvedTotal : 0;
       base.perfectTotal = Number.isInteger(parsed.perfectTotal) && parsed.perfectTotal >= 0 ? parsed.perfectTotal : 0;
@@ -194,15 +208,29 @@
     } catch {}
   }
 
-  // Toast helper (non-shifting, auto-dismiss after 1.8s).
+  // Toast helper (Top Layer popover when supported, non-shifting, auto-dismiss after 1.8s).
   let toastTimer = null;
+  let toastHideTimer = null;
   function showToast(msg) {
     const node = el('toast');
     if (!node) return;
-    node.textContent = msg;
-    node.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => node.classList.remove('show'), 1800);
+    clearTimeout(toastHideTimer);
+    node.textContent = msg;
+    if (typeof node.showPopover === 'function') {
+      try { if (!node.matches(':popover-open')) node.showPopover(); } catch {}
+    }
+    node.classList.add('show');
+    toastTimer = setTimeout(() => {
+      node.classList.remove('show');
+      if (typeof node.hidePopover === 'function') {
+        toastHideTimer = setTimeout(() => {
+          if (!node.classList.contains('show')) {
+            try { if (node.matches(':popover-open')) node.hidePopover(); } catch {}
+          }
+        }, 200);
+      }
+    }, 1800);
   }
 
   // DOM refs
@@ -225,6 +253,8 @@
   let activeHint = null;
   let pieceNodes = [];
   let dragState = null;
+  let keyMoveChain = null; // { idx, startCoord } for coalescing consecutive arrow presses on one piece
+  let winCardTimer = null;
 
   function formatRecordSummary() {
     const words = t();
@@ -255,6 +285,7 @@
     if (moreApps) moreApps.textContent = words.moreApps || moreApps.textContent;
     el('recordSummary').textContent = formatRecordSummary();
     if (state.session) {
+      updateNav();
       updateStats();
       updateWinCard();
       updatePieceAriaLabels();
@@ -302,6 +333,13 @@
   };
   window.addEventListener('languagechange', () => { if (!choice) translate(); });
 
+  function openHelpDialog() {
+    const moreApps = el('moreApps');
+    if (moreApps) moreApps.textContent = t().moreApps || moreApps.textContent;
+    el('recordSummary').textContent = formatRecordSummary();
+    dialog.showModal();
+  }
+
   // Help dialog & sound preference
   el('soundToggle').checked = state.sound;
   el('soundToggle').onchange = () => {
@@ -309,12 +347,7 @@
     saveState();
     if (state.sound) playWoodSound('tap');
   };
-  el('help').onclick = () => {
-    const moreApps = el('moreApps');
-    if (moreApps) moreApps.textContent = t().moreApps || moreApps.textContent;
-    el('recordSummary').textContent = formatRecordSummary();
-    dialog.showModal();
-  };
+  el('help').onclick = openHelpDialog;
 
   function makeSvg(pathD, extraAttrs = {}) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -344,14 +377,21 @@
     const res = E.solveBFS(state.session.pieces, 55000);
     clearHint();
     if (!res.solvable || !res.firstMove) {
-      showToast(t().hintUnavailable || 'No hint available from here.');
+      const words = t();
+      showToast(res.truncated
+        ? (words.hintTooDeep || words.hintUnavailable || 'Too far from exit for an instant hint — try Undo or Reset.')
+        : (words.hintUnavailable || 'No hint available from here.'));
       return;
     }
     activeHint = res.firstMove;
     const p = state.session.pieces[activeHint.index];
     if (!p) return;
     const node = pieceNodes[activeHint.index];
-    if (node) node.classList.add('hint-target');
+    if (node) {
+      node.classList.add('hint-target');
+      selectPiece(activeHint.index);
+      node.focus({ preventScroll: true });
+    }
 
     const targetR = p.dir === 'h' ? p.r : activeHint.to;
     const targetC = p.dir === 'h' ? activeHint.to : p.c;
@@ -436,11 +476,12 @@
   }
 
   function selectPiece(idx) {
+    if (keyMoveChain && keyMoveChain.idx !== idx) keyMoveChain = null;
     selectedIndex = idx;
     pieceNodes.forEach((n, i) => n.classList.toggle('selected', i === idx));
   }
 
-  function commitMove(idx, toCoord) {
+  function commitMove(idx, toCoord, options = {}) {
     if (!state.session || state.session.won) return false;
     const p = state.session.pieces[idx];
     const cur = p.dir === 'h' ? p.c : p.r;
@@ -448,6 +489,7 @@
     const next = E.applyMove(state.session.pieces, idx, toCoord);
     if (!next) return false;
 
+    if (!options.keepKeyChain) keyMoveChain = null;
     clearHint();
     state.session.undo.push(state.session.pieces.map(x => [x.r, x.c]));
     state.session.pieces = next;
@@ -465,6 +507,7 @@
   }
 
   function finishPuzzle() {
+    keyMoveChain = null;
     state.session.won = true;
     const moves = state.session.moves;
     const prevBest = state.bests[state.session.id];
@@ -487,13 +530,21 @@
       state.perfectTotal += 1;
     }
 
+    saveCurrentDraft();
     saveState();
     playWoodSound('win');
     syncPiecePositions();
     updateNav();
     updateStats();
-    updateWinCard();
-    winCard.hidden = false;
+    clearTimeout(winCardTimer);
+    winCard.hidden = true;
+    const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    winCardTimer = setTimeout(() => {
+      if (state.session?.won) {
+        updateWinCard();
+        winCard.hidden = false;
+      }
+    }, reduceMotion ? 60 : 380);
   }
 
   function updateWinCard() {
@@ -507,6 +558,8 @@
 
   function undoMove() {
     if (!state.session || !state.session.undo.length) return;
+    clearTimeout(winCardTimer);
+    keyMoveChain = null;
     clearHint();
     const prev = state.session.undo.pop();
     if (state.session.won) {
@@ -533,6 +586,8 @@
 
   function resetPuzzle() {
     if (!state.session) return;
+    clearTimeout(winCardTimer);
+    keyMoveChain = null;
     clearHint();
     const changed = state.session.won || state.session.moves > 0 ||
       state.session.pieces.some((p, i) => p.r !== state.session.startPieces[i].r || p.c !== state.session.startPieces[i].c);
@@ -562,6 +617,7 @@
     const p = state.session.pieces[idx];
     if (!node || !p) return;
 
+    keyMoveChain = null;
     selectPiece(idx);
     const bounds = E.getSlideBounds(state.session.pieces, idx);
     const rect = piecesLayer.getBoundingClientRect();
@@ -663,20 +719,66 @@
     e.preventDefault();
     const bounds = E.getSlideBounds(state.session.pieces, idx);
     const cur = p.dir === 'h' ? p.c : p.r;
-    const next = Math.max(bounds.min, Math.min(bounds.max, cur + delta));
+    const target = e.shiftKey ? (delta > 0 ? bounds.max : bounds.min) : (cur + delta);
+    const next = Math.max(bounds.min, Math.min(bounds.max, target));
     if (next === cur) {
       playWoodSound('stop');
       return;
     }
-    commitMove(idx, next);
+
+    // Coalesce consecutive arrow moves on the same piece into 1 piece-move (matches Rush Hour Par metric).
+    if (keyMoveChain && keyMoveChain.idx === idx && state.session.undo.length > 0) {
+      clearHint();
+      if (next === keyMoveChain.startCoord) {
+        // Returned to the starting square of this move: revert the move cleanly.
+        const prev = state.session.undo.pop();
+        if (Array.isArray(prev)) {
+          state.session.pieces.forEach((x, i) => {
+            if (prev[i]) { x.r = prev[i][0]; x.c = prev[i][1]; }
+          });
+        }
+        state.session.moves = Math.max(0, state.session.moves - 1);
+        keyMoveChain = null;
+        playWoodSound('tap');
+        saveState();
+        syncPiecePositions();
+        updateStats();
+        return;
+      }
+      const nextPieces = E.applyMove(state.session.pieces, idx, next);
+      if (!nextPieces) return;
+      state.session.pieces = nextPieces;
+      if (E.isSolved(nextPieces)) {
+        finishPuzzle();
+      } else {
+        playWoodSound('tap');
+        saveState();
+        syncPiecePositions();
+        updateStats();
+      }
+      return;
+    }
+
+    keyMoveChain = { idx, startCoord: cur };
+    commitMove(idx, next, { keepKeyChain: true });
   }
 
   function updateNav() {
-    const isDaily = state.mode === 'daily';
+    const isShared = state.session?.mode === 'shared';
+    const isDaily = !isShared && state.mode === 'daily';
+    const isEndless = !isShared && state.mode === 'endless';
     el('modeDaily').setAttribute('aria-selected', String(isDaily));
-    el('modeEndless').setAttribute('aria-selected', String(!isDaily));
+    el('modeEndless').setAttribute('aria-selected', String(isEndless));
     el('dailySlots').hidden = !isDaily;
-    el('endlessTiers').hidden = isDaily;
+    el('endlessTiers').hidden = !isEndless;
+    const sharedBanner = el('sharedBanner');
+    if (sharedBanner) {
+      sharedBanner.hidden = !isShared;
+      if (isShared && state.session) {
+        const words = t();
+        el('sharedLabel').textContent = `${words.shared || 'Shared'} · ${words.par || 'Par'} ${state.session.par}`;
+      }
+    }
 
     const today = E.getTodayKey();
     el('dailyDate').textContent = today;
@@ -688,12 +790,10 @@
     });
 
     [['tierEasy', 'easy'], ['tierMedium', 'medium'], ['tierHard', 'hard']].forEach(([id, tier]) => {
-      el(id).classList.toggle('active', !isDaily && state.endlessTier === tier);
+      el(id).classList.toggle('active', isEndless && state.endlessTier === tier);
     });
     const num = state.endlessIndex[state.endlessTier] || 1;
-    el('puzzleBadge').textContent = state.session?.mode === 'shared'
-      ? (t().shared || 'Shared')
-      : '#' + String(num).padStart(3, '0');
+    el('puzzleBadge').textContent = '#' + String(num).padStart(3, '0');
   }
 
   function updateStats() {
@@ -705,8 +805,34 @@
     el('undoBtn').disabled = state.session.undo.length === 0;
   }
 
+  function saveCurrentDraft() {
+    if (!state.session || !state.session.id) return;
+    if (!state.drafts || typeof state.drafts !== 'object') state.drafts = {};
+    if (state.session.moves > 0 || state.session.won || state.session.undo.length > 0) {
+      delete state.drafts[state.session.id];
+      state.drafts[state.session.id] = {
+        pieces: E.clonePieces(state.session.pieces),
+        moves: state.session.moves,
+        undo: state.session.undo.slice(-300),
+        won: state.session.won
+      };
+      const keys = Object.keys(state.drafts);
+      while (keys.length > 12) delete state.drafts[keys.shift()];
+    } else {
+      delete state.drafts[state.session.id];
+    }
+  }
+
   function startSession(puzzle, meta) {
+    clearTimeout(winCardTimer);
+    keyMoveChain = null;
     const code = meta.code || E.encodeBoard(puzzle.pieces);
+    const draft = state.drafts && state.drafts[meta.id];
+    const canRestore = draft &&
+      Array.isArray(draft.pieces) &&
+      draft.pieces.length === puzzle.pieces.length &&
+      E.isValidLayout(draft.pieces);
+
     state.session = {
       id: meta.id,
       mode: meta.mode,
@@ -715,19 +841,20 @@
       dateKey: meta.dateKey || E.getTodayKey(),
       endlessNum: meta.endlessNum ?? 1,
       startPieces: E.clonePieces(puzzle.pieces),
-      pieces: E.clonePieces(puzzle.pieces),
+      pieces: canRestore ? E.clonePieces(draft.pieces) : E.clonePieces(puzzle.pieces),
       par: puzzle.par,
-      moves: 0,
-      undo: [],
-      won: false,
+      moves: canRestore ? draft.moves : 0,
+      undo: canRestore && Array.isArray(draft.undo) ? draft.undo.slice(-300) : [],
+      won: canRestore ? Boolean(draft.won) : false,
       code
     };
     clearHint();
-    winCard.hidden = true;
+    winCard.hidden = !state.session.won;
     saveState();
     renderBoard();
     updateNav();
     updateStats();
+    updateWinCard();
   }
 
   function clearHashParam() {
@@ -741,29 +868,43 @@
   function loadDaily(slot) {
     clearHashParam();
     const today = E.getTodayKey();
+    const targetId = `daily:${today}:${slot}`;
     state.mode = 'daily';
     state.dailyDate = today;
     state.dailySlot = slot;
+    if (state.session && state.session.id === targetId) {
+      updateNav();
+      saveState();
+      return;
+    }
+    saveCurrentDraft();
     const p = E.generateDailyPuzzle(today, slot);
-    startSession(p, { id: `daily:${today}:${slot}`, mode: 'daily', slot, dateKey: today, tier: p.tier });
+    startSession(p, { id: targetId, mode: 'daily', slot, dateKey: today, tier: p.tier });
   }
 
   function loadEndless(tier, num) {
     clearHashParam();
+    const targetId = `endless:${tier}:${num}`;
     state.mode = 'endless';
     state.endlessTier = tier;
     state.endlessIndex[tier] = num;
-    const p = E.generatePuzzle(`endless:${tier}:${num}`, tier);
-    startSession(p, { id: `endless:${tier}:${num}`, mode: 'endless', tier, endlessNum: num });
+    if (state.session && state.session.id === targetId) {
+      updateNav();
+      saveState();
+      return;
+    }
+    saveCurrentDraft();
+    const p = E.generatePuzzle(targetId, tier);
+    startSession(p, { id: targetId, mode: 'endless', tier, endlessNum: num });
   }
 
   function loadNext() {
-    if (state.mode === 'daily') {
-      const nextSlot = ((state.session?.mode === 'daily' ? state.session.slot : state.dailySlot) + 1) % 3;
-      loadDaily(nextSlot);
-    } else {
+    if (state.session?.mode === 'shared' || state.mode === 'endless') {
       const tier = state.endlessTier;
       loadEndless(tier, (state.endlessIndex[tier] || 0) + 1);
+    } else {
+      const nextSlot = ((state.session?.mode === 'daily' ? state.session.slot : state.dailySlot) + 1) % 3;
+      loadDaily(nextSlot);
     }
   }
 
@@ -776,6 +917,7 @@
       showToast(t().invalidLink || 'Invalid puzzle link — loaded daily puzzle.');
       return false;
     }
+    saveCurrentDraft();
     startSession(decoded, { id: 'shared:' + decoded.code, mode: 'shared', code: decoded.code, tier: decoded.tier });
     return true;
   }
@@ -793,9 +935,14 @@
       u.hash = 'p=' + code;
       shareUrl = u.href;
     }
+    const roman = ['I', 'II', 'III'][state.session.slot] || '';
+    const label = state.session.mode === 'daily'
+      ? `${words.appTitle} · ${words.modeDaily} ${roman}`.trim()
+      : words.appTitle;
+    const parTag = state.session.moves <= state.session.par ? ` (${words.par})` : '';
     const text = state.session.won
-      ? `${words.appTitle} — ${state.session.moves}/${state.session.par} ${words.moves}`
-      : `${words.appTitle} — Par ${state.session.par}`;
+      ? `${label} · ${state.session.moves}/${state.session.par} ${words.moves}${parTag}`
+      : `${label} · ${words.par} ${state.session.par}`;
 
     if (navigator.share) {
       try {
@@ -806,7 +953,7 @@
       }
     }
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(`${text}\n${shareUrl}`);
       showToast(words.copied || 'Link copied');
     } catch {
       showToast(shareUrl);
@@ -845,17 +992,15 @@
 
   // Global keyboard shortcuts
   document.addEventListener('keydown', e => {
-    if (e.target.matches('input, select, textarea')) return;
+    if (e.target && typeof e.target.matches === 'function' && e.target.matches('input, select, textarea')) return;
     if (e.key === '?' && !dialog.open) {
       e.preventDefault();
-      const moreApps = el('moreApps');
-    if (moreApps) moreApps.textContent = words.moreApps || moreApps.textContent;
-    el('recordSummary').textContent = formatRecordSummary();
-      dialog.showModal();
+      openHelpDialog();
       return;
     }
     if (e.key === 'Escape') {
       if (dialog.open) return;
+      keyMoveChain = null;
       clearHint();
       selectPiece(-1);
       return;

@@ -109,10 +109,13 @@ async function checkExtremeLocales(page, failures) {
   const select = page.locator('#language');
   if (!(await select.count())) return 0;
   let tested = 0;
+  const inDialog = await select.evaluate(el => Boolean(el.closest('dialog')));
   for (const lang of ['de', 'ar']) {
     const hasOpt = await select.evaluate((el, code) => [...el.options].some(o => o.value === code), lang);
     if (!hasOpt) continue;
+    if (inDialog) await page.locator('#help').click();
     await select.selectOption(lang);
+    if (inDialog) await page.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
     const { overflow, dir } = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
       dir: document.documentElement.dir

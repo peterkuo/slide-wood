@@ -335,7 +335,7 @@ test('Slide Wood engine: fallbacks solvable, generator BFS-verified, share codec
     const fb = E.FALLBACKS[tier];
     assert.ok(E.isValidLayout(fb), tier + ' fallback layout valid');
     const res = E.solveBFS(fb, 100000);
-    assert.ok(res.solvable && res.par >= 4, tier + ' fallback solvable: ' + JSON.stringify(res));
+    assert.ok(res.solvable && res.par >= E.TIERS[tier].minPar, tier + ' fallback meets minPar: ' + JSON.stringify(res));
     const gen = E.generatePuzzle('verify-seed-' + tier, tier);
     assert.ok(E.isValidLayout(gen.pieces), tier + ' generated layout valid');
     const check = E.solveBFS(gen.pieces, 100000);
@@ -352,6 +352,8 @@ test('Slide Wood engine: fallbacks solvable, generator BFS-verified, share codec
     assert.equal(E.encodeBoard(d1.pieces), E.encodeBoard(d2.pieces), 'daily deterministic slot ' + slot);
     assert.equal(d1.par, d2.par);
   }
+  assert.doesNotMatch(read('engine.js'), /\breverseRandomWalk\b/, 'unused reverseRandomWalk dead code should stay removed');
+  assert.doesNotMatch(read('app.js'), /e\.key === '\?'[\s\S]{0,160}\bwords\./, 'keyboard ? shortcut must not reference undefined words');
 });
 
 test('interactive controls with ids in index.html are wired in scripts', () => {

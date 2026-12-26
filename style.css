@@ -15,7 +15,7 @@
   --cell-shadow: #c7b69b;
   --radius: 12px;
   --tap-min: 44px;
-  --top-gap: 40px;
+  --top-gap: 14px;
   font: 100%/1.45 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
   background: var(--bg);
   color: var(--ink);
@@ -23,13 +23,13 @@
 
 @supports (height: 1svh) {
   :root {
-    --top-gap: clamp(40px, 5.5svh, 64px);
+    --top-gap: clamp(12px, 2.2svh, 28px);
   }
 }
 
 @media (max-height: 500px) {
   :root {
-    --top-gap: 28px;
+    --top-gap: 10px;
   }
 }
 
@@ -144,11 +144,11 @@ button:disabled {
 }
 
 #language {
-  min-width: max(7.4rem, 112px);
-  max-width: 9.2rem;
+  min-width: max(8rem, 128px);
+  max-width: 11rem;
   white-space: nowrap;
   font-size: 0.92rem;
-  padding-inline: 8px 6px;
+  padding-inline: 10px 8px;
 }
 
 .icon-btn {
@@ -200,6 +200,24 @@ button:disabled {
 
 .sub-strip[hidden] {
   display: none;
+}
+
+.shared-strip {
+  justify-content: flex-start;
+}
+
+.shared-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid #c2b29c;
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .pill-btn {
@@ -315,7 +333,7 @@ button:disabled {
 
 .tray-wrap {
   position: relative;
-  width: min(100%, 428px, 50dvh);
+  width: min(100%, 440px, 58dvh);
   aspect-ratio: 1 / 1;
 }
 
@@ -598,6 +616,18 @@ button:disabled {
   padding: 20px;
   text-align: center;
   z-index: 12;
+  animation: winFadeIn 220ms ease both;
+}
+
+@keyframes winFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .win-card[hidden] {
@@ -686,11 +716,12 @@ button:disabled {
   background: var(--accent-dark);
 }
 
-/* Non-shifting floating toast */
+/* Non-shifting floating toast (Top Layer via popover when supported) */
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: max(18px, env(safe-area-inset-bottom));
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) 50%;
+  margin: 0;
+  border: 0;
   transform: translate(-50%, 10px);
   background: var(--ink);
   color: #faf6ef;
@@ -704,6 +735,7 @@ button:disabled {
   z-index: 40;
   max-width: min(92vw, 26rem);
   text-align: center;
+  overflow: visible;
 }
 
 .toast.show {

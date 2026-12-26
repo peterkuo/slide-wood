@@ -32,7 +32,6 @@
         <span class="version-group" dir="ltr"><small id="version"></small> <span class="author-tag">by TaiOne</span></span>
       </div>
       <div class="header-actions">
-        <select id="language" aria-label="Language"></select>
         <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
@@ -62,6 +61,9 @@
         <button id="tierMedium" type="button" class="pill-btn" data-tier="medium" data-text="medium">Medium</button>
         <button id="tierHard" type="button" class="pill-btn" data-tier="hard" data-text="hard">Hard</button>
         <span id="puzzleBadge" class="meta-label" dir="ltr">#001</span>
+      </div>
+      <div id="sharedBanner" class="sub-strip shared-strip" role="status" hidden>
+        <span id="sharedLabel" class="shared-pill">Shared</span>
       </div>
     </nav>
 
@@ -125,13 +127,13 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a5 5 0 0 0-3 9c.6.5 1 1.2 1 2h4c0-.8.4-1.5 1-2a5 5 0 0 0-3-9zM8.2 16.5h3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span data-text="hint">Hint</span>
       </button>
-      <button id="nextBtn" type="button" class="action-btn action-accent">
+      <button id="nextBtn" type="button" class="action-btn">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11M11 5.5L15.5 10 11 14.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span data-text="next">Next</span>
       </button>
     </section>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" aria-atomic="true"></div>
   </main>
 
   <dialog aria-labelledby="guide">
@@ -145,6 +147,10 @@
       <label class="toggle-row">
         <span data-text="soundLabel">Wood tap sound</span>
         <input id="soundToggle" type="checkbox" checked>
+      </label>
+      <label class="toggle-row">
+        <span data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
       </label>
     </section>
 

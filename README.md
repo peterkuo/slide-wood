@@ -8,7 +8,7 @@ Slide Wood is a calm, minimal wooden 6×6 sliding block puzzle (Rush Hour). Slid
 
 ## Features
 
-- **BFS-verified puzzles:** Every board is generated with a reverse random walk and verified by an exact breadth-first search (BFS) solver under the classic piece-move metric, so every puzzle is guaranteed solvable with an exact **Par** move count.
+- **BFS-verified puzzles:** Every board is mined with a reverse BFS deep-state search and verified by an exact forward breadth-first search (BFS) solver under the classic piece-move metric, so every puzzle is guaranteed solvable with an exact **Par** move count.
 - **Daily 3 & Endless:** Three deterministic daily puzzles shared worldwide (`YYYY-MM-DD`), plus endless Easy, Medium, and Hard levels.
 - **Unlimited Undo & Safe Reset:** Every move can be undone; even Reset pushes a snapshot onto the undo stack so an accidental reset is reversible.
 - **Live Optimal Hint:** Computes the exact shortest next step from your current board position.

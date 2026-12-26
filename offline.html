@@ -29,7 +29,7 @@
   --cell-shadow: #c7b69b;
   --radius: 12px;
   --tap-min: 44px;
-  --top-gap: 40px;
+  --top-gap: 14px;
   font: 100%/1.45 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
   background: var(--bg);
   color: var(--ink);
@@ -37,13 +37,13 @@
 
 @supports (height: 1svh) {
   :root {
-    --top-gap: clamp(40px, 5.5svh, 64px);
+    --top-gap: clamp(12px, 2.2svh, 28px);
   }
 }
 
 @media (max-height: 500px) {
   :root {
-    --top-gap: 28px;
+    --top-gap: 10px;
   }
 }
 
@@ -158,11 +158,11 @@ button:disabled {
 }
 
 #language {
-  min-width: max(7.4rem, 112px);
-  max-width: 9.2rem;
+  min-width: max(8rem, 128px);
+  max-width: 11rem;
   white-space: nowrap;
   font-size: 0.92rem;
-  padding-inline: 8px 6px;
+  padding-inline: 10px 8px;
 }
 
 .icon-btn {
@@ -214,6 +214,24 @@ button:disabled {
 
 .sub-strip[hidden] {
   display: none;
+}
+
+.shared-strip {
+  justify-content: flex-start;
+}
+
+.shared-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid #c2b29c;
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .pill-btn {
@@ -329,7 +347,7 @@ button:disabled {
 
 .tray-wrap {
   position: relative;
-  width: min(100%, 428px, 50dvh);
+  width: min(100%, 440px, 58dvh);
   aspect-ratio: 1 / 1;
 }
 
@@ -612,6 +630,18 @@ button:disabled {
   padding: 20px;
   text-align: center;
   z-index: 12;
+  animation: winFadeIn 220ms ease both;
+}
+
+@keyframes winFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .win-card[hidden] {
@@ -700,11 +730,12 @@ button:disabled {
   background: var(--accent-dark);
 }
 
-/* Non-shifting floating toast */
+/* Non-shifting floating toast (Top Layer via popover when supported) */
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: max(18px, env(safe-area-inset-bottom));
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) 50%;
+  margin: 0;
+  border: 0;
   transform: translate(-50%, 10px);
   background: var(--ink);
   color: #faf6ef;
@@ -718,6 +749,7 @@ button:disabled {
   z-index: 40;
   max-width: min(92vw, 26rem);
   text-align: center;
+  overflow: visible;
 }
 
 .toast.show {
@@ -1016,7 +1048,6 @@ pre {
         <span class="version-group" dir="ltr"><small id="version"></small> <span class="author-tag">by TaiOne</span></span>
       </div>
       <div class="header-actions">
-        <select id="language" aria-label="Language"></select>
         <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
@@ -1046,6 +1077,9 @@ pre {
         <button id="tierMedium" type="button" class="pill-btn" data-tier="medium" data-text="medium">Medium</button>
         <button id="tierHard" type="button" class="pill-btn" data-tier="hard" data-text="hard">Hard</button>
         <span id="puzzleBadge" class="meta-label" dir="ltr">#001</span>
+      </div>
+      <div id="sharedBanner" class="sub-strip shared-strip" role="status" hidden>
+        <span id="sharedLabel" class="shared-pill">Shared</span>
       </div>
     </nav>
 
@@ -1109,13 +1143,13 @@ pre {
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a5 5 0 0 0-3 9c.6.5 1 1.2 1 2h4c0-.8.4-1.5 1-2a5 5 0 0 0-3-9zM8.2 16.5h3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span data-text="hint">Hint</span>
       </button>
-      <button id="nextBtn" type="button" class="action-btn action-accent">
+      <button id="nextBtn" type="button" class="action-btn">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11M11 5.5L15.5 10 11 14.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span data-text="next">Next</span>
       </button>
     </section>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" aria-atomic="true"></div>
   </main>
 
   <dialog aria-labelledby="guide">
@@ -1129,6 +1163,10 @@ pre {
       <label class="toggle-row">
         <span data-text="soundLabel">Wood tap sound</span>
         <input id="soundToggle" type="checkbox" checked>
+      </label>
+      <label class="toggle-row">
+        <span data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
       </label>
     </section>
 
@@ -1171,7 +1209,7 @@ SOFTWARE.</pre></details></p>
     <button id="fatalReset" type="button">Reset &amp; Reload</button>
   </div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1201,6 +1239,7 @@ const messages = {
     "copied": "Puzzle link copied.",
     "resetDone": "Reset — tap Undo to restore.",
     "hintUnavailable": "No hint available from this position.",
+    "hintTooDeep": "Too far from exit for an instant hint — try Undo or Reset.",
     "invalidLink": "Invalid puzzle link — opened today's puzzle.",
     "preferences": "Preferences",
     "soundLabel": "Wood tap sound",
@@ -1267,6 +1306,7 @@ const messages = {
     "copied": "已複製關卡連結。",
     "resetDone": "已重來，按悔棋可還原。",
     "hintUnavailable": "目前盤面暫時找不到提示。",
+    "hintTooDeep": "目前距終點過深，建議先悔棋或重來。",
     "invalidLink": "連結無效，已改開今日關卡。",
     "preferences": "偏好設定",
     "soundLabel": "木塊輕敲音效",
@@ -1333,6 +1373,7 @@ const messages = {
     "copied": "已复制关卡链接。",
     "resetDone": "已重来，按悔棋可恢复。",
     "hintUnavailable": "当前盘面暂时找不到提示。",
+    "hintTooDeep": "当前距终点过深，建议先悔棋或重来。",
     "invalidLink": "链接无效，已打开今日关卡。",
     "preferences": "偏好设置",
     "soundLabel": "木块轻敲音效",
@@ -1399,6 +1440,7 @@ const messages = {
     "copied": "問題のリンクをコピーしました。",
     "resetDone": "リセットしました。戻すで復元できます。",
     "hintUnavailable": "この盤面ではヒントを表示できません。",
+    "hintTooDeep": "出口まで深すぎるため、戻すかリセットをお試しください。",
     "invalidLink": "無効なリンクのため本日の問題を開きました。",
     "preferences": "設定",
     "soundLabel": "木のタップ音",
@@ -1465,6 +1507,7 @@ const messages = {
     "copied": "퍼즐 링크를 복사했습니다.",
     "resetDone": "초기화됨 — 실행취소로 복원할 수 있습니다.",
     "hintUnavailable": "현재 배치에서 힌트를 찾을 수 없습니다.",
+    "hintTooDeep": "출구까지 너무 깊습니다. 실행취소나 초기화를 시도해 보세요.",
     "invalidLink": "잘못된 링크입니다. 오늘의 퍼즐을 열었습니다.",
     "preferences": "설정",
     "soundLabel": "나무 클릭 소리",
@@ -1531,6 +1574,7 @@ const messages = {
     "copied": "Enlace copiado.",
     "resetDone": "Reiniciado — pulsa Deshacer para restaurar.",
     "hintUnavailable": "Sin pista disponible en esta posición.",
+    "hintTooDeep": "Demasiado lejos de la salida para una pista rápida — prueba Deshacer o Reiniciar.",
     "invalidLink": "Enlace inválido — se abrió el reto diario.",
     "preferences": "Preferencias",
     "soundLabel": "Sonido de madera",
@@ -1597,6 +1641,7 @@ const messages = {
     "copied": "Link copiado.",
     "resetDone": "Reiniciado — toque em Desfazer para restaurar.",
     "hintUnavailable": "Sem dica para esta posição.",
+    "hintTooDeep": "Muito longe da saída para uma dica rápida — tente Desfazer ou Reiniciar.",
     "invalidLink": "Link inválido — abrindo desafio diário.",
     "preferences": "Preferências",
     "soundLabel": "Som de madeira",
@@ -1663,6 +1708,7 @@ const messages = {
     "copied": "Lien copié.",
     "resetDone": "Réinitialisé — Annuler restaure la partie.",
     "hintUnavailable": "Aucun indice depuis cette position.",
+    "hintTooDeep": "Position trop profonde pour un indice immédiat — essayez Annuler ou Refaire.",
     "invalidLink": "Lien invalide — défi du jour ouvert.",
     "preferences": "Préférences",
     "soundLabel": "Son du bois",
@@ -1729,6 +1775,7 @@ const messages = {
     "copied": "Link kopiert.",
     "resetDone": "Zurückgesetzt — Zurück stellt wieder her.",
     "hintUnavailable": "Kein Hinweis für diese Stellung.",
+    "hintTooDeep": "Zu tief für einen Sofort-Tipp — versuche Zurück oder Neustart.",
     "invalidLink": "Ungültiger Link — Tagesrätsel geladen.",
     "preferences": "Einstellungen",
     "soundLabel": "Holz-Klickton",
@@ -1795,6 +1842,7 @@ const messages = {
     "copied": "Link copiato.",
     "resetDone": "Azzerato — Annulla per ripristinare.",
     "hintUnavailable": "Nessun suggerimento disponibile.",
+    "hintTooDeep": "Troppo distante per un aiuto immediato — prova Annulla o Azzera.",
     "invalidLink": "Link non valido — aperta la sfida del giorno.",
     "preferences": "Preferenze",
     "soundLabel": "Suono del legno",
@@ -1861,6 +1909,7 @@ const messages = {
     "copied": "Ссылка скопирована.",
     "resetDone": "Сброшено — Отмена вернёт ход.",
     "hintUnavailable": "Подсказка недоступна.",
+    "hintTooDeep": "Слишком далеко до выхода — попробуйте Отмену или Сброс.",
     "invalidLink": "Неверная ссылка — открыт дневной уровень.",
     "preferences": "Настройки",
     "soundLabel": "Звук дерева",
@@ -1927,6 +1976,7 @@ const messages = {
     "copied": "Bağlantı kopyalandı.",
     "resetDone": "Sıfırlandı — Geri al ile döndür.",
     "hintUnavailable": "İpucu bulunamadı.",
+    "hintTooDeep": "Anında ipucu için çıkıştan çok uzak — Geri al veya Sıfırla deneyin.",
     "invalidLink": "Geçersiz bağlantı — günlük açıldı.",
     "preferences": "Tercihler",
     "soundLabel": "Ahşap tıklama sesi",
@@ -1993,6 +2043,7 @@ const messages = {
     "copied": "تم نسخ الرابط.",
     "resetDone": "تمت الإعادة — اضغط تراجع للاستعادة.",
     "hintUnavailable": "لا يوجد تلميح من هذا الموضع.",
+    "hintTooDeep": "الموضع بعيد جداً عن المخرج — جرّب التراجع أو الإعادة.",
     "invalidLink": "رابط غير صالح — تم فتح اللغز اليومي.",
     "preferences": "التفضيلات",
     "soundLabel": "صوت نقر الخشب",
@@ -2059,6 +2110,7 @@ const messages = {
     "copied": "लिंक कॉपी किया गया।",
     "resetDone": "रीसेट — वापस लाने के लिए पूर्ववत दबाएँ।",
     "hintUnavailable": "इस स्थिति के लिए संकेत उपलब्ध नहीं।",
+    "hintTooDeep": "तुरंत संकेत के लिए निकास बहुत दूर है — पूर्ववत या रीसेट आज़माएँ।",
     "invalidLink": "अमान्य लिंक — आज की पहेली खोली गई।",
     "preferences": "पसंद",
     "soundLabel": "लकड़ी की ध्वनि",
@@ -2125,6 +2177,7 @@ const messages = {
     "copied": "লিঙ্ক কপি হয়েছে।",
     "resetDone": "রিসেট হয়েছে — পূর্বাবস্থায় ফেরান।",
     "hintUnavailable": "এখানে কোনো ইঙ্গিত নেই।",
+    "hintTooDeep": "তাৎক্ষণিক ইঙ্গিতের জন্য পথটি খুব গভীর — পূর্বাবস্থা বা রিসেট চেষ্টা করুন।",
     "invalidLink": "অবৈধ লিঙ্ক — আজকের ধাঁধা খোলা হলো।",
     "preferences": "পছন্দ",
     "soundLabel": "কাঠের শব্দ",
@@ -2191,6 +2244,7 @@ const messages = {
     "copied": "Tautan disalin.",
     "resetDone": "Diulang — tekan Urung untuk kembali.",
     "hintUnavailable": "Petunjuk tidak tersedia.",
+    "hintTooDeep": "Terlalu jauh dari jalan keluar — coba Urung atau Ulang.",
     "invalidLink": "Tautan tidak valid — membuka teka-teki harian.",
     "preferences": "Preferensi",
     "soundLabel": "Suara ketuk kayu",
@@ -2257,6 +2311,7 @@ const messages = {
     "copied": "Đã sao chép liên kết.",
     "resetDone": "Đã đặt lại — Hoàn tác để khôi phục.",
     "hintUnavailable": "Không có gợi ý tại đây.",
+    "hintTooDeep": "Quá xa lối ra để gợi ý nhanh — hãy thử Hoàn tác hoặc Chơi lại.",
     "invalidLink": "Liên kết không hợp lệ — mở bài hôm nay.",
     "preferences": "Tùy chọn",
     "soundLabel": "Âm thanh gỗ",
@@ -2323,6 +2378,7 @@ const messages = {
     "copied": "คัดลอกลิงก์แล้ว",
     "resetDone": "เริ่มใหม่แล้ว — กดย้อนกลับเพื่อกู้คืน",
     "hintUnavailable": "ไม่พบคำใบ้จากตำแหน่งนี้",
+    "hintTooDeep": "ลึกเกินไปสำหรับคำใบ้ทันที — ลองย้อนกลับหรือเริ่มใหม่",
     "invalidLink": "ลิงก์ไม่ถูกต้อง — เปิดด่านรายวันแล้ว",
     "preferences": "การตั้งค่า",
     "soundLabel": "เสียงเคาะไม้",
@@ -2390,8 +2446,8 @@ if (typeof module !== 'undefined' && module.exports) {
 <script>
 'use strict';
 
-// Pure 6x6 Rush Hour engine: deterministic PRNG, reverse random walk generator,
-// exact BFS shortest-path solver (piece-move metric), and URL-safe board codec.
+// Pure 6x6 Rush Hour engine: deterministic PRNG, reverse BFS deep-state mining,
+// exact forward BFS shortest-path solver (piece-move metric), and URL-safe board codec.
 (function (root) {
   const N = 6;
   const EXIT_ROW = 2;
@@ -2403,19 +2459,19 @@ if (typeof module !== 'undefined' && module.exports) {
     hard: { minPar: 14, maxPar: 28, minPieces: 11, maxPieces: 14, revCap: 6500, maxLayouts: 45, bfsCap: 85000 }
   };
 
-  // BFS-verified fallback boards (par 4 / 11 / 24).
+  // BFS-verified fallback boards (par 6 / 11 / 24).
   const FALLBACKS = {
     easy: [
       { id: 'hero', r: 2, c: 0, len: 2, dir: 'h', tone: 0 },
-      { id: 'p1', r: 1, c: 3, len: 2, dir: 'v', tone: 7 },
-      { id: 'p2', r: 5, c: 4, len: 2, dir: 'h', tone: 3 },
-      { id: 'p3', r: 2, c: 5, len: 2, dir: 'v', tone: 7 },
-      { id: 'p4', r: 1, c: 4, len: 2, dir: 'h', tone: 2 },
-      { id: 'p5', r: 3, c: 2, len: 3, dir: 'v', tone: 8 },
-      { id: 'p6', r: 3, c: 3, len: 2, dir: 'v', tone: 3 },
-      { id: 'p7', r: 2, c: 4, len: 2, dir: 'v', tone: 7 },
-      { id: 'p8', r: 0, c: 2, len: 2, dir: 'v', tone: 3 },
-      { id: 'p9', r: 4, c: 0, len: 2, dir: 'v', tone: 7 }
+      { id: 'p1', r: 4, c: 0, len: 2, dir: 'h', tone: 2 },
+      { id: 'p2', r: 2, c: 2, len: 3, dir: 'v', tone: 4 },
+      { id: 'p3', r: 1, c: 4, len: 3, dir: 'v', tone: 8 },
+      { id: 'p4', r: 3, c: 0, len: 2, dir: 'h', tone: 2 },
+      { id: 'p5', r: 2, c: 3, len: 2, dir: 'v', tone: 7 },
+      { id: 'p6', r: 0, c: 4, len: 2, dir: 'h', tone: 1 },
+      { id: 'p7', r: 0, c: 2, len: 2, dir: 'h', tone: 2 },
+      { id: 'p8', r: 1, c: 2, len: 2, dir: 'h', tone: 3 },
+      { id: 'p9', r: 4, c: 3, len: 2, dir: 'v', tone: 7 }
     ],
     medium: [
       { id: 'hero', r: 2, c: 0, len: 2, dir: 'h', tone: 0 },
@@ -2726,47 +2782,6 @@ if (typeof module !== 'undefined' && module.exports) {
     return pieces;
   }
 
-  function reverseRandomWalk(pieces, steps, rng) {
-    const cur = clonePieces(pieces);
-    const grid = new Int8Array(N * N);
-    let lastPiece = -1;
-    for (let s = 0; s < steps; s++) {
-      buildGrid(cur, grid);
-      const candidates = [];
-      for (let i = 0; i < cur.length; i++) {
-        const p = cur[i];
-        const b = getSlideBounds(cur, i, grid);
-        const pos = p.dir === 'h' ? p.c : p.r;
-        if (b.min === pos && b.max === pos) continue;
-        const weight = i === lastPiece ? 0.35 : (i === 0 && pos >= 3 ? 2.2 : 1.0);
-        for (let np = b.min; np <= b.max; np++) {
-          if (np === pos) continue;
-          let extra = 1.0;
-          // Encourage pulling vertical pieces across row 2 once hero leaves the right edge.
-          if (p.dir === 'v' && p.c > cur[0].c + 1 && np <= EXIT_ROW && np + p.len - 1 >= EXIT_ROW) {
-            extra = 2.0;
-          }
-          // Encourage pushing hero further left early on.
-          if (i === 0 && np < pos) extra = 1.8;
-          candidates.push({ i, np, w: weight * extra });
-        }
-      }
-      if (!candidates.length) break;
-      let total = 0;
-      for (let k = 0; k < candidates.length; k++) total += candidates[k].w;
-      let pick = rng() * total;
-      let chosen = candidates[candidates.length - 1];
-      for (let k = 0; k < candidates.length; k++) {
-        pick -= candidates[k].w;
-        if (pick <= 0) { chosen = candidates[k]; break; }
-      }
-      if (cur[chosen.i].dir === 'h') cur[chosen.i].c = chosen.np;
-      else cur[chosen.i].r = chosen.np;
-      lastPiece = chosen.i;
-    }
-    return cur;
-  }
-
   // Sample deep reachable states from a solved configuration via reverse BFS,
   // then verify true shortest distance back to ANY winning state via forward BFS.
   function mineDeepStates(solvedPieces, cap, rng) {
@@ -3057,6 +3072,7 @@ if (typeof module !== 'undefined' && module.exports) {
       endlessTier: 'medium',
       endlessIndex: { easy: 1, medium: 1, hard: 1 },
       bests: {}, // puzzleId -> best moves
+      drafts: {}, // puzzleId -> { pieces, moves, undo, won }
       solvedTotal: 0,
       perfectTotal: 0,
       sound: true,
@@ -3085,6 +3101,19 @@ if (typeof module !== 'undefined' && module.exports) {
       }
       if (parsed.bests && typeof parsed.bests === 'object' && !Array.isArray(parsed.bests)) {
         base.bests = parsed.bests;
+      }
+      if (parsed.drafts && typeof parsed.drafts === 'object' && !Array.isArray(parsed.drafts)) {
+        for (const [k, d] of Object.entries(parsed.drafts).slice(-12)) {
+          if (d && typeof d === 'object' && E.isValidLayout(d.pieces) &&
+              Number.isInteger(d.moves) && d.moves >= 0) {
+            base.drafts[k] = {
+              pieces: E.clonePieces(d.pieces),
+              moves: d.moves,
+              undo: Array.isArray(d.undo) ? d.undo.slice(-300) : [],
+              won: Boolean(d.won)
+            };
+          }
+        }
       }
       base.solvedTotal = Number.isInteger(parsed.solvedTotal) && parsed.solvedTotal >= 0 ? parsed.solvedTotal : 0;
       base.perfectTotal = Number.isInteger(parsed.perfectTotal) && parsed.perfectTotal >= 0 ? parsed.perfectTotal : 0;
@@ -3172,15 +3201,29 @@ if (typeof module !== 'undefined' && module.exports) {
     } catch {}
   }
 
-  // Toast helper (non-shifting, auto-dismiss after 1.8s).
+  // Toast helper (Top Layer popover when supported, non-shifting, auto-dismiss after 1.8s).
   let toastTimer = null;
+  let toastHideTimer = null;
   function showToast(msg) {
     const node = el('toast');
     if (!node) return;
-    node.textContent = msg;
-    node.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => node.classList.remove('show'), 1800);
+    clearTimeout(toastHideTimer);
+    node.textContent = msg;
+    if (typeof node.showPopover === 'function') {
+      try { if (!node.matches(':popover-open')) node.showPopover(); } catch {}
+    }
+    node.classList.add('show');
+    toastTimer = setTimeout(() => {
+      node.classList.remove('show');
+      if (typeof node.hidePopover === 'function') {
+        toastHideTimer = setTimeout(() => {
+          if (!node.classList.contains('show')) {
+            try { if (node.matches(':popover-open')) node.hidePopover(); } catch {}
+          }
+        }, 200);
+      }
+    }, 1800);
   }
 
   // DOM refs
@@ -3203,6 +3246,8 @@ if (typeof module !== 'undefined' && module.exports) {
   let activeHint = null;
   let pieceNodes = [];
   let dragState = null;
+  let keyMoveChain = null; // { idx, startCoord } for coalescing consecutive arrow presses on one piece
+  let winCardTimer = null;
 
   function formatRecordSummary() {
     const words = t();
@@ -3233,6 +3278,7 @@ if (typeof module !== 'undefined' && module.exports) {
     if (moreApps) moreApps.textContent = words.moreApps || moreApps.textContent;
     el('recordSummary').textContent = formatRecordSummary();
     if (state.session) {
+      updateNav();
       updateStats();
       updateWinCard();
       updatePieceAriaLabels();
@@ -3280,6 +3326,13 @@ if (typeof module !== 'undefined' && module.exports) {
   };
   window.addEventListener('languagechange', () => { if (!choice) translate(); });
 
+  function openHelpDialog() {
+    const moreApps = el('moreApps');
+    if (moreApps) moreApps.textContent = t().moreApps || moreApps.textContent;
+    el('recordSummary').textContent = formatRecordSummary();
+    dialog.showModal();
+  }
+
   // Help dialog & sound preference
   el('soundToggle').checked = state.sound;
   el('soundToggle').onchange = () => {
@@ -3287,12 +3340,7 @@ if (typeof module !== 'undefined' && module.exports) {
     saveState();
     if (state.sound) playWoodSound('tap');
   };
-  el('help').onclick = () => {
-    const moreApps = el('moreApps');
-    if (moreApps) moreApps.textContent = t().moreApps || moreApps.textContent;
-    el('recordSummary').textContent = formatRecordSummary();
-    dialog.showModal();
-  };
+  el('help').onclick = openHelpDialog;
 
   function makeSvg(pathD, extraAttrs = {}) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -3322,14 +3370,21 @@ if (typeof module !== 'undefined' && module.exports) {
     const res = E.solveBFS(state.session.pieces, 55000);
     clearHint();
     if (!res.solvable || !res.firstMove) {
-      showToast(t().hintUnavailable || 'No hint available from here.');
+      const words = t();
+      showToast(res.truncated
+        ? (words.hintTooDeep || words.hintUnavailable || 'Too far from exit for an instant hint — try Undo or Reset.')
+        : (words.hintUnavailable || 'No hint available from here.'));
       return;
     }
     activeHint = res.firstMove;
     const p = state.session.pieces[activeHint.index];
     if (!p) return;
     const node = pieceNodes[activeHint.index];
-    if (node) node.classList.add('hint-target');
+    if (node) {
+      node.classList.add('hint-target');
+      selectPiece(activeHint.index);
+      node.focus({ preventScroll: true });
+    }
 
     const targetR = p.dir === 'h' ? p.r : activeHint.to;
     const targetC = p.dir === 'h' ? activeHint.to : p.c;
@@ -3414,11 +3469,12 @@ if (typeof module !== 'undefined' && module.exports) {
   }
 
   function selectPiece(idx) {
+    if (keyMoveChain && keyMoveChain.idx !== idx) keyMoveChain = null;
     selectedIndex = idx;
     pieceNodes.forEach((n, i) => n.classList.toggle('selected', i === idx));
   }
 
-  function commitMove(idx, toCoord) {
+  function commitMove(idx, toCoord, options = {}) {
     if (!state.session || state.session.won) return false;
     const p = state.session.pieces[idx];
     const cur = p.dir === 'h' ? p.c : p.r;
@@ -3426,6 +3482,7 @@ if (typeof module !== 'undefined' && module.exports) {
     const next = E.applyMove(state.session.pieces, idx, toCoord);
     if (!next) return false;
 
+    if (!options.keepKeyChain) keyMoveChain = null;
     clearHint();
     state.session.undo.push(state.session.pieces.map(x => [x.r, x.c]));
     state.session.pieces = next;
@@ -3443,6 +3500,7 @@ if (typeof module !== 'undefined' && module.exports) {
   }
 
   function finishPuzzle() {
+    keyMoveChain = null;
     state.session.won = true;
     const moves = state.session.moves;
     const prevBest = state.bests[state.session.id];
@@ -3465,13 +3523,21 @@ if (typeof module !== 'undefined' && module.exports) {
       state.perfectTotal += 1;
     }
 
+    saveCurrentDraft();
     saveState();
     playWoodSound('win');
     syncPiecePositions();
     updateNav();
     updateStats();
-    updateWinCard();
-    winCard.hidden = false;
+    clearTimeout(winCardTimer);
+    winCard.hidden = true;
+    const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    winCardTimer = setTimeout(() => {
+      if (state.session?.won) {
+        updateWinCard();
+        winCard.hidden = false;
+      }
+    }, reduceMotion ? 60 : 380);
   }
 
   function updateWinCard() {
@@ -3485,6 +3551,8 @@ if (typeof module !== 'undefined' && module.exports) {
 
   function undoMove() {
     if (!state.session || !state.session.undo.length) return;
+    clearTimeout(winCardTimer);
+    keyMoveChain = null;
     clearHint();
     const prev = state.session.undo.pop();
     if (state.session.won) {
@@ -3511,6 +3579,8 @@ if (typeof module !== 'undefined' && module.exports) {
 
   function resetPuzzle() {
     if (!state.session) return;
+    clearTimeout(winCardTimer);
+    keyMoveChain = null;
     clearHint();
     const changed = state.session.won || state.session.moves > 0 ||
       state.session.pieces.some((p, i) => p.r !== state.session.startPieces[i].r || p.c !== state.session.startPieces[i].c);
@@ -3540,6 +3610,7 @@ if (typeof module !== 'undefined' && module.exports) {
     const p = state.session.pieces[idx];
     if (!node || !p) return;
 
+    keyMoveChain = null;
     selectPiece(idx);
     const bounds = E.getSlideBounds(state.session.pieces, idx);
     const rect = piecesLayer.getBoundingClientRect();
@@ -3641,20 +3712,66 @@ if (typeof module !== 'undefined' && module.exports) {
     e.preventDefault();
     const bounds = E.getSlideBounds(state.session.pieces, idx);
     const cur = p.dir === 'h' ? p.c : p.r;
-    const next = Math.max(bounds.min, Math.min(bounds.max, cur + delta));
+    const target = e.shiftKey ? (delta > 0 ? bounds.max : bounds.min) : (cur + delta);
+    const next = Math.max(bounds.min, Math.min(bounds.max, target));
     if (next === cur) {
       playWoodSound('stop');
       return;
     }
-    commitMove(idx, next);
+
+    // Coalesce consecutive arrow moves on the same piece into 1 piece-move (matches Rush Hour Par metric).
+    if (keyMoveChain && keyMoveChain.idx === idx && state.session.undo.length > 0) {
+      clearHint();
+      if (next === keyMoveChain.startCoord) {
+        // Returned to the starting square of this move: revert the move cleanly.
+        const prev = state.session.undo.pop();
+        if (Array.isArray(prev)) {
+          state.session.pieces.forEach((x, i) => {
+            if (prev[i]) { x.r = prev[i][0]; x.c = prev[i][1]; }
+          });
+        }
+        state.session.moves = Math.max(0, state.session.moves - 1);
+        keyMoveChain = null;
+        playWoodSound('tap');
+        saveState();
+        syncPiecePositions();
+        updateStats();
+        return;
+      }
+      const nextPieces = E.applyMove(state.session.pieces, idx, next);
+      if (!nextPieces) return;
+      state.session.pieces = nextPieces;
+      if (E.isSolved(nextPieces)) {
+        finishPuzzle();
+      } else {
+        playWoodSound('tap');
+        saveState();
+        syncPiecePositions();
+        updateStats();
+      }
+      return;
+    }
+
+    keyMoveChain = { idx, startCoord: cur };
+    commitMove(idx, next, { keepKeyChain: true });
   }
 
   function updateNav() {
-    const isDaily = state.mode === 'daily';
+    const isShared = state.session?.mode === 'shared';
+    const isDaily = !isShared && state.mode === 'daily';
+    const isEndless = !isShared && state.mode === 'endless';
     el('modeDaily').setAttribute('aria-selected', String(isDaily));
-    el('modeEndless').setAttribute('aria-selected', String(!isDaily));
+    el('modeEndless').setAttribute('aria-selected', String(isEndless));
     el('dailySlots').hidden = !isDaily;
-    el('endlessTiers').hidden = isDaily;
+    el('endlessTiers').hidden = !isEndless;
+    const sharedBanner = el('sharedBanner');
+    if (sharedBanner) {
+      sharedBanner.hidden = !isShared;
+      if (isShared && state.session) {
+        const words = t();
+        el('sharedLabel').textContent = `${words.shared || 'Shared'} · ${words.par || 'Par'} ${state.session.par}`;
+      }
+    }
 
     const today = E.getTodayKey();
     el('dailyDate').textContent = today;
@@ -3666,12 +3783,10 @@ if (typeof module !== 'undefined' && module.exports) {
     });
 
     [['tierEasy', 'easy'], ['tierMedium', 'medium'], ['tierHard', 'hard']].forEach(([id, tier]) => {
-      el(id).classList.toggle('active', !isDaily && state.endlessTier === tier);
+      el(id).classList.toggle('active', isEndless && state.endlessTier === tier);
     });
     const num = state.endlessIndex[state.endlessTier] || 1;
-    el('puzzleBadge').textContent = state.session?.mode === 'shared'
-      ? (t().shared || 'Shared')
-      : '#' + String(num).padStart(3, '0');
+    el('puzzleBadge').textContent = '#' + String(num).padStart(3, '0');
   }
 
   function updateStats() {
@@ -3683,8 +3798,34 @@ if (typeof module !== 'undefined' && module.exports) {
     el('undoBtn').disabled = state.session.undo.length === 0;
   }
 
+  function saveCurrentDraft() {
+    if (!state.session || !state.session.id) return;
+    if (!state.drafts || typeof state.drafts !== 'object') state.drafts = {};
+    if (state.session.moves > 0 || state.session.won || state.session.undo.length > 0) {
+      delete state.drafts[state.session.id];
+      state.drafts[state.session.id] = {
+        pieces: E.clonePieces(state.session.pieces),
+        moves: state.session.moves,
+        undo: state.session.undo.slice(-300),
+        won: state.session.won
+      };
+      const keys = Object.keys(state.drafts);
+      while (keys.length > 12) delete state.drafts[keys.shift()];
+    } else {
+      delete state.drafts[state.session.id];
+    }
+  }
+
   function startSession(puzzle, meta) {
+    clearTimeout(winCardTimer);
+    keyMoveChain = null;
     const code = meta.code || E.encodeBoard(puzzle.pieces);
+    const draft = state.drafts && state.drafts[meta.id];
+    const canRestore = draft &&
+      Array.isArray(draft.pieces) &&
+      draft.pieces.length === puzzle.pieces.length &&
+      E.isValidLayout(draft.pieces);
+
     state.session = {
       id: meta.id,
       mode: meta.mode,
@@ -3693,19 +3834,20 @@ if (typeof module !== 'undefined' && module.exports) {
       dateKey: meta.dateKey || E.getTodayKey(),
       endlessNum: meta.endlessNum ?? 1,
       startPieces: E.clonePieces(puzzle.pieces),
-      pieces: E.clonePieces(puzzle.pieces),
+      pieces: canRestore ? E.clonePieces(draft.pieces) : E.clonePieces(puzzle.pieces),
       par: puzzle.par,
-      moves: 0,
-      undo: [],
-      won: false,
+      moves: canRestore ? draft.moves : 0,
+      undo: canRestore && Array.isArray(draft.undo) ? draft.undo.slice(-300) : [],
+      won: canRestore ? Boolean(draft.won) : false,
       code
     };
     clearHint();
-    winCard.hidden = true;
+    winCard.hidden = !state.session.won;
     saveState();
     renderBoard();
     updateNav();
     updateStats();
+    updateWinCard();
   }
 
   function clearHashParam() {
@@ -3719,29 +3861,43 @@ if (typeof module !== 'undefined' && module.exports) {
   function loadDaily(slot) {
     clearHashParam();
     const today = E.getTodayKey();
+    const targetId = `daily:${today}:${slot}`;
     state.mode = 'daily';
     state.dailyDate = today;
     state.dailySlot = slot;
+    if (state.session && state.session.id === targetId) {
+      updateNav();
+      saveState();
+      return;
+    }
+    saveCurrentDraft();
     const p = E.generateDailyPuzzle(today, slot);
-    startSession(p, { id: `daily:${today}:${slot}`, mode: 'daily', slot, dateKey: today, tier: p.tier });
+    startSession(p, { id: targetId, mode: 'daily', slot, dateKey: today, tier: p.tier });
   }
 
   function loadEndless(tier, num) {
     clearHashParam();
+    const targetId = `endless:${tier}:${num}`;
     state.mode = 'endless';
     state.endlessTier = tier;
     state.endlessIndex[tier] = num;
-    const p = E.generatePuzzle(`endless:${tier}:${num}`, tier);
-    startSession(p, { id: `endless:${tier}:${num}`, mode: 'endless', tier, endlessNum: num });
+    if (state.session && state.session.id === targetId) {
+      updateNav();
+      saveState();
+      return;
+    }
+    saveCurrentDraft();
+    const p = E.generatePuzzle(targetId, tier);
+    startSession(p, { id: targetId, mode: 'endless', tier, endlessNum: num });
   }
 
   function loadNext() {
-    if (state.mode === 'daily') {
-      const nextSlot = ((state.session?.mode === 'daily' ? state.session.slot : state.dailySlot) + 1) % 3;
-      loadDaily(nextSlot);
-    } else {
+    if (state.session?.mode === 'shared' || state.mode === 'endless') {
       const tier = state.endlessTier;
       loadEndless(tier, (state.endlessIndex[tier] || 0) + 1);
+    } else {
+      const nextSlot = ((state.session?.mode === 'daily' ? state.session.slot : state.dailySlot) + 1) % 3;
+      loadDaily(nextSlot);
     }
   }
 
@@ -3754,6 +3910,7 @@ if (typeof module !== 'undefined' && module.exports) {
       showToast(t().invalidLink || 'Invalid puzzle link — loaded daily puzzle.');
       return false;
     }
+    saveCurrentDraft();
     startSession(decoded, { id: 'shared:' + decoded.code, mode: 'shared', code: decoded.code, tier: decoded.tier });
     return true;
   }
@@ -3771,9 +3928,14 @@ if (typeof module !== 'undefined' && module.exports) {
       u.hash = 'p=' + code;
       shareUrl = u.href;
     }
+    const roman = ['I', 'II', 'III'][state.session.slot] || '';
+    const label = state.session.mode === 'daily'
+      ? `${words.appTitle} · ${words.modeDaily} ${roman}`.trim()
+      : words.appTitle;
+    const parTag = state.session.moves <= state.session.par ? ` (${words.par})` : '';
     const text = state.session.won
-      ? `${words.appTitle} — ${state.session.moves}/${state.session.par} ${words.moves}`
-      : `${words.appTitle} — Par ${state.session.par}`;
+      ? `${label} · ${state.session.moves}/${state.session.par} ${words.moves}${parTag}`
+      : `${label} · ${words.par} ${state.session.par}`;
 
     if (navigator.share) {
       try {
@@ -3784,7 +3946,7 @@ if (typeof module !== 'undefined' && module.exports) {
       }
     }
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(`${text}\n${shareUrl}`);
       showToast(words.copied || 'Link copied');
     } catch {
       showToast(shareUrl);
@@ -3823,17 +3985,15 @@ if (typeof module !== 'undefined' && module.exports) {
 
   // Global keyboard shortcuts
   document.addEventListener('keydown', e => {
-    if (e.target.matches('input, select, textarea')) return;
+    if (e.target && typeof e.target.matches === 'function' && e.target.matches('input, select, textarea')) return;
     if (e.key === '?' && !dialog.open) {
       e.preventDefault();
-      const moreApps = el('moreApps');
-    if (moreApps) moreApps.textContent = words.moreApps || moreApps.textContent;
-    el('recordSummary').textContent = formatRecordSummary();
-      dialog.showModal();
+      openHelpDialog();
       return;
     }
     if (e.key === 'Escape') {
       if (dialog.open) return;
+      keyMoveChain = null;
       clearHint();
       selectPiece(-1);
       return;

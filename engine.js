@@ -1,7 +1,7 @@
 'use strict';
 
-// Pure 6x6 Rush Hour engine: deterministic PRNG, reverse random walk generator,
-// exact BFS shortest-path solver (piece-move metric), and URL-safe board codec.
+// Pure 6x6 Rush Hour engine: deterministic PRNG, reverse BFS deep-state mining,
+// exact forward BFS shortest-path solver (piece-move metric), and URL-safe board codec.
 (function (root) {
   const N = 6;
   const EXIT_ROW = 2;
@@ -13,19 +13,19 @@
     hard: { minPar: 14, maxPar: 28, minPieces: 11, maxPieces: 14, revCap: 6500, maxLayouts: 45, bfsCap: 85000 }
   };
 
-  // BFS-verified fallback boards (par 4 / 11 / 24).
+  // BFS-verified fallback boards (par 6 / 11 / 24).
   const FALLBACKS = {
     easy: [
       { id: 'hero', r: 2, c: 0, len: 2, dir: 'h', tone: 0 },
-      { id: 'p1', r: 1, c: 3, len: 2, dir: 'v', tone: 7 },
-      { id: 'p2', r: 5, c: 4, len: 2, dir: 'h', tone: 3 },
-      { id: 'p3', r: 2, c: 5, len: 2, dir: 'v', tone: 7 },
-      { id: 'p4', r: 1, c: 4, len: 2, dir: 'h', tone: 2 },
-      { id: 'p5', r: 3, c: 2, len: 3, dir: 'v', tone: 8 },
-      { id: 'p6', r: 3, c: 3, len: 2, dir: 'v', tone: 3 },
-      { id: 'p7', r: 2, c: 4, len: 2, dir: 'v', tone: 7 },
-      { id: 'p8', r: 0, c: 2, len: 2, dir: 'v', tone: 3 },
-      { id: 'p9', r: 4, c: 0, len: 2, dir: 'v', tone: 7 }
+      { id: 'p1', r: 4, c: 0, len: 2, dir: 'h', tone: 2 },
+      { id: 'p2', r: 2, c: 2, len: 3, dir: 'v', tone: 4 },
+      { id: 'p3', r: 1, c: 4, len: 3, dir: 'v', tone: 8 },
+      { id: 'p4', r: 3, c: 0, len: 2, dir: 'h', tone: 2 },
+      { id: 'p5', r: 2, c: 3, len: 2, dir: 'v', tone: 7 },
+      { id: 'p6', r: 0, c: 4, len: 2, dir: 'h', tone: 1 },
+      { id: 'p7', r: 0, c: 2, len: 2, dir: 'h', tone: 2 },
+      { id: 'p8', r: 1, c: 2, len: 2, dir: 'h', tone: 3 },
+      { id: 'p9', r: 4, c: 3, len: 2, dir: 'v', tone: 7 }
     ],
     medium: [
       { id: 'hero', r: 2, c: 0, len: 2, dir: 'h', tone: 0 },
@@ -334,47 +334,6 @@
       }
     }
     return pieces;
-  }
-
-  function reverseRandomWalk(pieces, steps, rng) {
-    const cur = clonePieces(pieces);
-    const grid = new Int8Array(N * N);
-    let lastPiece = -1;
-    for (let s = 0; s < steps; s++) {
-      buildGrid(cur, grid);
-      const candidates = [];
-      for (let i = 0; i < cur.length; i++) {
-        const p = cur[i];
-        const b = getSlideBounds(cur, i, grid);
-        const pos = p.dir === 'h' ? p.c : p.r;
-        if (b.min === pos && b.max === pos) continue;
-        const weight = i === lastPiece ? 0.35 : (i === 0 && pos >= 3 ? 2.2 : 1.0);
-        for (let np = b.min; np <= b.max; np++) {
-          if (np === pos) continue;
-          let extra = 1.0;
-          // Encourage pulling vertical pieces across row 2 once hero leaves the right edge.
-          if (p.dir === 'v' && p.c > cur[0].c + 1 && np <= EXIT_ROW && np + p.len - 1 >= EXIT_ROW) {
-            extra = 2.0;
-          }
-          // Encourage pushing hero further left early on.
-          if (i === 0 && np < pos) extra = 1.8;
-          candidates.push({ i, np, w: weight * extra });
-        }
-      }
-      if (!candidates.length) break;
-      let total = 0;
-      for (let k = 0; k < candidates.length; k++) total += candidates[k].w;
-      let pick = rng() * total;
-      let chosen = candidates[candidates.length - 1];
-      for (let k = 0; k < candidates.length; k++) {
-        pick -= candidates[k].w;
-        if (pick <= 0) { chosen = candidates[k]; break; }
-      }
-      if (cur[chosen.i].dir === 'h') cur[chosen.i].c = chosen.np;
-      else cur[chosen.i].r = chosen.np;
-      lastPiece = chosen.i;
-    }
-    return cur;
   }
 
   // Sample deep reachable states from a solved configuration via reverse BFS,
